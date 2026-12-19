@@ -74,12 +74,68 @@ el("currency-select").addEventListener("change", (e) => {
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach((b) => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
     btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
     el(btn.dataset.tab).classList.add("active");
   });
 });
+
+// ---------------------------------------------------------------------
+// Theme (initial value is set by the inline script in index.html)
+// ---------------------------------------------------------------------
+
+function syncThemeToggle() {
+  const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+  el("theme-toggle").setAttribute("aria-label", `Switch to ${next} theme`);
+}
+
+el("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("theme", next); } catch (e) { /* private mode: theme just won't persist */ }
+  syncThemeToggle();
+});
+syncThemeToggle();
+
+// ---------------------------------------------------------------------
+// Modals: one shell so every dialog gets the same header, close button
+// and Escape handling.
+// ---------------------------------------------------------------------
+
+function closeModal() {
+  el("modal-root").innerHTML = "";
+}
+
+function openModal(headerHtml, bodyHtml) {
+  el("modal-root").innerHTML = `
+    <div class="modal-backdrop" id="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-header">
+          <div>${headerHtml}</div>
+          <button type="button" class="btn btn--ghost btn--icon" id="modal-close" aria-label="Close">&#10005;</button>
+        </div>
+        <div class="modal-body">${bodyHtml}</div>
+      </div>
+    </div>
+  `;
+  el("modal-close").addEventListener("click", closeModal);
+  el("modal-backdrop").addEventListener("click", (e) => { if (e.target.id === "modal-backdrop") closeModal(); });
+  const firstInput = el("modal-root").querySelector(".modal-body input");
+  (firstInput || el("modal-close")).focus();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && el("modal-root").innerHTML) closeModal();
+});
+
+const ACTION_COLORS = {
+  SELL: "green", SELL_IMMEDIATELY: "green", CRAFT: "purple", DISENCHANT: "red",
+  SALVAGE: "red", VENDOR: "red", KEEP: "blue", USE: "blue",
+  HOLD_FOR_PRICE_INCREASE: "gold", HOLD: "gold", UPGRADE: "gold", REFORGE: "orange",
+};
+const colorForAction = (action) => ACTION_COLORS[action] || "blue";
 
 // ---------------------------------------------------------------------
 // Stash scan (existing functionality, extended with currency + labels)
@@ -129,28 +185,46 @@ function fmtValue(price) {
 }
 
 function renderSummary(data) {
+  const actionFilter = el("filter-action");
+  const selectedAction = actionFilter.value;
   el("summary-container").innerHTML = `
-    <div class="summary-grid">
+    <div class="summary">
+      <div class="stat stat--hero"><div class="label">Estimated stash value</div><div class="value">${fmtChaos(data.total_estimated_chaos_value)}</div></div>
       <div class="stat"><div class="label">Items scanned</div><div class="value">${data.item_count}</div></div>
-      <div class="stat"><div class="label">Total estimated value</div><div class="value">${fmtChaos(data.total_estimated_chaos_value)}</div></div>
-      <div class="stat"><div class="label">~ in chaos</div><div class="value">${data.total_estimated_chaos_value}</div></div>
       <div class="stat"><div class="label">Trade listings found</div><div class="value">${data.trade_search_total}</div></div>
     </div>
-    <div class="action-counts">
+    <div class="action-chips" role="group" aria-label="Filter by recommended action">
       ${Object.entries(data.counts_by_action).map(([action, count]) => `
-        <div class="stat"><div class="label">${escapeHtml(labelForAction(action))}</div><div class="value">${count}</div></div>
+        <button type="button" class="chip ${colorForAction(action)}" data-action="${escapeHtml(action)}" aria-pressed="${action === selectedAction}">
+          ${escapeHtml(labelForAction(action))}<span class="count">${count}</span>
+        </button>
       `).join("")}
     </div>
   `;
+  el("summary-container").querySelectorAll(".chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      // Clicking the active chip again clears the filter.
+      actionFilter.value = actionFilter.value === chip.dataset.action ? "" : chip.dataset.action;
+      syncActionChips();
+      renderItemList();
+    });
+  });
 
   const limitations = el("limitations");
-  limitations.style.display = "block";
-  limitations.innerHTML = "<b>Limitations of this scan:</b><ul>" +
+  limitations.hidden = false;
+  limitations.innerHTML = "<summary>What this scan can't see</summary><ul>" +
     data.limitations.map((l) => `<li>${escapeHtml(l)}</li>`).join("") + "</ul>";
 
-  const actionFilter = el("filter-action");
   actionFilter.innerHTML = '<option value="">All actions</option>' +
-    Object.keys(data.counts_by_action).map((a) => `<option value="${a}">${escapeHtml(labelForAction(a))}</option>`).join("");
+    Object.keys(data.counts_by_action).map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(labelForAction(a))}</option>`).join("");
+  actionFilter.value = selectedAction;
+}
+
+function syncActionChips() {
+  const current = el("filter-action").value;
+  el("summary-container").querySelectorAll(".chip").forEach((chip) => {
+    chip.setAttribute("aria-pressed", String(chip.dataset.action === current));
+  });
 }
 
 function labelForAction(actionKey) {
@@ -186,33 +260,32 @@ function renderItemList() {
     return sortBy === "value_asc" ? av - bv : bv - av;
   });
 
-  const colorFor = {
-    SELL: "green", SELL_IMMEDIATELY: "green", CRAFT: "purple", DISENCHANT: "red",
-    SALVAGE: "red", VENDOR: "red", KEEP: "blue", USE: "blue",
-    HOLD_FOR_PRICE_INCREASE: "gold", HOLD: "gold", UPGRADE: "gold", REFORGE: "orange",
-  };
-
   const list = el("item-list");
   if (state.recommendations.length === 0) return;
   if (items.length === 0) {
-    list.innerHTML = '<div class="empty-state">No items match the current filters.</div>';
+    list.innerHTML = '<div class="empty-state"><p class="empty-title">No items match these filters</p><p>Clear the search or pick a different action or rarity.</p></div>';
     return;
   }
 
   list.innerHTML = items.map((r) => {
-    const color = colorFor[r.primary_action] || "blue";
+    const color = colorForAction(r.primary_action);
     const displayName = r.item.name || r.item.type_line;
     const label = (r.display && r.display.label) || r.primary_action.replace(/_/g, " ");
     return `
-      <div class="item-row" data-source-idx="${state.recommendations.indexOf(r)}">
-        <div class="bar ${color}"></div>
-        <div class="item-main">
-          <div class="item-name">${escapeHtml(displayName)}${r.item.type_line && r.item.type_line !== displayName ? " — " + escapeHtml(r.item.type_line) : ""}</div>
-          <div class="item-sub">${escapeHtml(r.item.rarity)} · ilvl ${r.item.ilvl}${r.item.corrupted ? " · corrupted" : ""}${r.item.stash_tab_name ? " · tab: " + escapeHtml(r.item.stash_tab_name) : ""}</div>
-          <div class="item-action ${color}">${escapeHtml(label)}</div>
-        </div>
-        <div class="item-price">${fmtValue(r.price)}<span class="conf">${r.price.confidence} confidence</span></div>
-      </div>
+      <button type="button" class="item-row ${color}" data-source-idx="${state.recommendations.indexOf(r)}">
+        <span class="bar"></span>
+        <span class="item-main">
+          <span class="item-head">
+            <span class="item-name rarity-${escapeHtml(r.item.rarity)}">${escapeHtml(displayName)}</span>
+            ${r.item.type_line && r.item.type_line !== displayName ? `<span class="item-base">${escapeHtml(r.item.type_line)}</span>` : ""}
+          </span>
+          <span class="tags">
+            <span class="badge ${color}">${escapeHtml(label)}</span>
+            ${itemTags(r.item)}
+          </span>
+        </span>
+        <span class="item-price">${fmtValue(r.price)}<span class="conf">${escapeHtml(r.price.confidence)} confidence</span></span>
+      </button>
     `;
   }).join("");
 
@@ -224,10 +297,20 @@ function renderItemList() {
   });
 }
 
+function itemTags(item, extra = []) {
+  const tags = [
+    item.rarity,
+    `Item level ${item.ilvl}`,
+    ...extra,
+    item.corrupted ? "Corrupted" : null,
+    item.stash_tab_name ? `Tab: ${item.stash_tab_name}` : null,
+  ].filter(Boolean);
+  return tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("");
+}
+
 function openDetailModal(rec) {
-  const root = el("modal-root");
   const displayName = rec.item.name || rec.item.type_line;
-  const modsHtml = (mods) => mods.map((m) => `<div class="mod-line">${escapeHtml(m.text)}</div>`).join("") || '<div class="mod-line">(none)</div>';
+  const modsHtml = (mods) => mods.map((m) => `<div class="mod-line">${escapeHtml(m.text)}</div>`).join("") || '<div class="mod-line none">None</div>';
 
   const display = rec.display || {};
   const secondary = rec.secondary_display || [];
@@ -236,40 +319,43 @@ function openDetailModal(rec) {
   if (rec.crafting_plan && rec.crafting_plan.worth_crafting) {
     craftingHtml = `<h3>Crafting plan</h3>` + rec.crafting_plan.strategies.map((s) => `
       <div class="strategy">
-        <h4>${escapeHtml(s.name)} — ~${fmtChaos(s.currency_cost_chaos)}, risk: ${escapeHtml(s.risk_level)}</h4>
+        <div class="strategy-card-head">
+          <h4>${escapeHtml(s.name)}</h4>
+          <span class="badge risk-${escapeHtml(s.risk_level)}">${escapeHtml(s.risk_level)} risk</span>
+        </div>
+        <div class="meta">About ${fmtChaos(s.currency_cost_chaos)}</div>
         <ol>${s.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
         <div class="meta">${escapeHtml(s.success_probability)}</div>
         ${s.notes.map((n) => `<div class="meta">${escapeHtml(n)}</div>`).join("")}
       </div>
-    `).join("") + `<p><button class="craft-btn" id="open-in-workstation">Open in Crafting Workstation &rarr;</button></p>`;
+    `).join("") + `<div class="modal-actions"><button type="button" class="btn btn--primary" id="open-in-workstation">Open in crafting workstation</button></div>`;
   } else if (rec.crafting_plan) {
     craftingHtml = `<h3>Crafting</h3><div class="reasoning-list">${rec.crafting_plan.reasoning.map(escapeHtml).join("<br>")}</div>`;
   }
 
-  root.innerHTML = `
-    <div class="modal-backdrop" id="modal-backdrop">
-      <div class="modal">
-        <span class="close" id="modal-close">close ✕</span>
-        <h2>${escapeHtml(displayName)}</h2>
-        <div class="item-sub">${escapeHtml(rec.item.type_line)} · ${escapeHtml(rec.item.rarity)} · ilvl ${rec.item.ilvl} · sockets ${rec.item.sockets}${rec.item.quality ? " · quality " + rec.item.quality + "%" : ""}</div>
-        <p><b>Recommended: ${escapeHtml(display.label || rec.primary_action)}</b>${secondary.length ? " (also consider: " + secondary.map((s) => escapeHtml(s.label)).join(", ") + ")" : ""}</p>
-        <p>Estimated value: <b>${fmtValue(rec.price)}</b> (${rec.price.confidence} confidence, source: ${rec.price.source})</p>
-        <div class="what-why">
-          <div><b>What you'll get:</b> ${escapeHtml(display.what_you_get || "")}</div>
-          <div><b>Why this, not an alternative:</b> ${escapeHtml(display.why || "")}</div>
-        </div>
-        <div class="reasoning-list">
-          ${rec.reasoning.map(escapeHtml).join("<br>")}
-          ${rec.price.notes.map(escapeHtml).join("<br>")}
-        </div>
-        <h3>Implicit mods</h3>${modsHtml(rec.item.implicit_mods)}
-        <h3>Explicit mods</h3>${modsHtml(rec.item.explicit_mods)}
-        ${craftingHtml}
+  const color = colorForAction(rec.primary_action);
+  const extraTags = [`Sockets ${rec.item.sockets}`, rec.item.quality ? `Quality ${rec.item.quality}%` : null];
+  openModal(`
+      <h2 id="modal-title" class="rarity-${escapeHtml(rec.item.rarity)}">${escapeHtml(displayName)}</h2>
+      ${rec.item.type_line !== displayName ? `<div class="item-base">${escapeHtml(rec.item.type_line)}</div>` : ""}
+      <div class="tags">${itemTags(rec.item, extraTags)}</div>
+    `, `
+      <div class="verdict ${color}">
+        <div class="verdict-title">${escapeHtml(display.label || rec.primary_action)}</div>
+        <div class="verdict-value">Worth about <b>${fmtValue(rec.price)}</b> <span class="what-why">(${escapeHtml(rec.price.confidence)} confidence, from ${escapeHtml(rec.price.source)})</span></div>
+        ${secondary.length ? `<div class="what-why">Also worth considering: ${secondary.map((s) => escapeHtml(s.label)).join(", ")}</div>` : ""}
       </div>
-    </div>
-  `;
-  el("modal-close").addEventListener("click", () => { root.innerHTML = ""; });
-  el("modal-backdrop").addEventListener("click", (e) => { if (e.target.id === "modal-backdrop") root.innerHTML = ""; });
+      <div class="what-why">
+        ${display.what_you_get ? `<p><b>What you get:</b> ${escapeHtml(display.what_you_get)}</p>` : ""}
+        ${display.why ? `<p><b>Why this:</b> ${escapeHtml(display.why)}</p>` : ""}
+      </div>
+      <div class="reasoning-list">
+        ${[...rec.reasoning, ...rec.price.notes].map(escapeHtml).join("<br>")}
+      </div>
+      <h3>Implicit mods</h3>${modsHtml(rec.item.implicit_mods)}
+      <h3>Explicit mods</h3>${modsHtml(rec.item.explicit_mods)}
+      ${craftingHtml}
+    `);
   const openBtn = el("open-in-workstation");
   if (openBtn) openBtn.addEventListener("click", () => openItemInWorkstation(rec.item));
 }
@@ -296,6 +382,7 @@ async function openItemInWorkstation(item) {
     state.craft.availableActions = data.available_actions;
     state.craft.history = [];
     state.craft.targets = {};
+    flowOpen.clear();
     state.craft.totalCostChaos = 0;
     if (!state.rates.chaos_per_divine && state.craft.currentLeague) await loadRates(state.craft.currentLeague);
     updateBudgetDisplay();
@@ -321,7 +408,7 @@ async function runScan(e) {
   const btn = el("scan-btn");
   btn.disabled = true;
   btn.textContent = "Scanning...";
-  el("item-list").innerHTML = '<div class="empty-state">Scanning your public stash tabs via the official trade site — this can take a little while for larger stashes.</div>';
+  el("item-list").innerHTML = '<div class="empty-state" role="status"><div class="spinner"></div><p class="empty-title">Scanning your public stash tabs</p><p>This goes through the official trade site, so large stashes can take a minute.</p></div>';
 
   try {
     const resp = await fetch("/api/scan", {
@@ -332,7 +419,7 @@ async function runScan(e) {
     const data = await resp.json();
     if (!resp.ok) {
       showError(data.error || "Scan failed.");
-      el("item-list").innerHTML = '<div class="empty-state">Scan failed. See the error above.</div>';
+      el("item-list").innerHTML = '<div class="empty-state"><p class="empty-title">The scan didn\'t finish</p><p>Check the message above, then scan again.</p></div>';
       return;
     }
     state.recommendations = data.recommendations;
@@ -340,10 +427,11 @@ async function runScan(e) {
     state.craft.currentLeague = league;
     if (data.rates) setRates(data.rates);
     renderSummary(data);
-    el("filters").style.display = "flex";
+    el("filters").hidden = false;
     renderItemList();
   } catch (err) {
-    showError("Network error: " + err);
+    showError("Couldn't reach the app's server: " + err);
+    el("item-list").innerHTML = '<div class="empty-state"><p class="empty-title">The scan didn\'t finish</p><p>Check the message above, then scan again.</p></div>';
   } finally {
     btn.disabled = false;
     btn.textContent = "Scan stash";
@@ -352,6 +440,7 @@ async function runScan(e) {
 
 el("scan-form").addEventListener("submit", runScan);
 ["filter-action", "filter-rarity", "sort-by"].forEach((id) => el(id).addEventListener("change", renderItemList));
+el("filter-action").addEventListener("change", syncActionChips);
 el("filter-search").addEventListener("input", renderItemList);
 
 loadLeagues();
@@ -431,6 +520,7 @@ async function startCraftingSession() {
     state.craft.availableActions = data.available_actions;
     state.craft.history = [];
     state.craft.targets = {};
+    flowOpen.clear();
     if (!state.rates.chaos_per_divine && state.craft.currentLeague) await loadRates(state.craft.currentLeague);
     updateBudgetDisplay();
     el("history-list").innerHTML = "";
@@ -456,15 +546,19 @@ function renderStrategies(strategies) {
   const container = el("strategy-container");
   if (!strategies.length) { container.innerHTML = ""; return; }
   container.innerHTML = `
-    <div class="craft-panel">
-      <h3>Strategy comparison</h3>
+    <div class="card">
+      <h2 class="card-title">Ways to finish this item</h2>
       <div class="strategy-row">
         ${strategies.map((s) => `
           <div class="strategy-card">
-            <h4>${escapeHtml(s.name)} <span class="risk-${escapeHtml(s.risk_level)}">(${escapeHtml(s.risk_level)} risk)</span></h4>
+            <div class="strategy-card-head">
+              <h4>${escapeHtml(s.name)}</h4>
+              <span class="badge risk-${escapeHtml(s.risk_level)}">${escapeHtml(s.risk_level)} risk</span>
+            </div>
+            <div class="cost-line">Expected ${fmtChaos(s.expected_cost_chaos)}</div>
+            ${s.worst_case_cost_chaos !== s.expected_cost_chaos ? `<div class="meta">Worst case ${fmtChaos(s.worst_case_cost_chaos)}</div>` : ""}
             <ol>${s.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
-            <div class="cost-line">Expected: ${fmtChaos(s.expected_cost_chaos)}${s.worst_case_cost_chaos !== s.expected_cost_chaos ? ` &middot; worst-case: ${fmtChaos(s.worst_case_cost_chaos)}` : ""}</div>
-            ${s.notes.map((n) => `<div class="meta" style="font-size:11px;color:var(--muted);margin-top:4px;">${escapeHtml(n)}</div>`).join("")}
+            ${s.notes.map((n) => `<div class="meta">${escapeHtml(n)}</div>`).join("")}
           </div>
         `).join("")}
       </div>
@@ -472,54 +566,22 @@ function renderStrategies(strategies) {
   `;
 }
 
-function stateSummaryText(s) {
+function stateTags(s) {
   const modCount = s.prefixes.length + s.suffixes.length;
-  return `${s.rarity} &middot; ilvl ${s.ilvl} &middot; ${modCount} mod(s) &middot; ${s.open_prefix_slots}P/${s.open_suffix_slots}S open`;
+  return [
+    s.rarity,
+    `Item level ${s.ilvl}`,
+    `${modCount} ${modCount === 1 ? "mod" : "mods"}`,
+    `${s.open_prefix_slots} prefix ${s.open_prefix_slots === 1 ? "slot" : "slots"} open`,
+    `${s.open_suffix_slots} suffix ${s.open_suffix_slots === 1 ? "slot" : "slots"} open`,
+  ].map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("");
 }
 
-// ---- Decision tree rendering (pan/zoom HTML canvas) ----
+// ---- Next-step flow: current item -> each action -> its outcomes ----
 
-const treeView = { x: 40, y: 40, scale: 1, dragging: false, lastX: 0, lastY: 0 };
-
-function applyTreeTransform() {
-  el("tree-canvas").style.transform = `translate(${treeView.x}px, ${treeView.y}px) scale(${treeView.scale})`;
-}
-
-(function setupTreePanZoom() {
-  const viewport = el("tree-viewport");
-  viewport.addEventListener("mousedown", (e) => {
-    treeView.dragging = true;
-    treeView.lastX = e.clientX; treeView.lastY = e.clientY;
-    viewport.classList.add("grabbing");
-  });
-  window.addEventListener("mousemove", (e) => {
-    if (!treeView.dragging) return;
-    treeView.x += e.clientX - treeView.lastX;
-    treeView.y += e.clientY - treeView.lastY;
-    treeView.lastX = e.clientX; treeView.lastY = e.clientY;
-    applyTreeTransform();
-  });
-  window.addEventListener("mouseup", () => { treeView.dragging = false; viewport.classList.remove("grabbing"); });
-  viewport.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    treeView.scale = Math.min(2, Math.max(0.4, treeView.scale - e.deltaY * 0.001));
-    applyTreeTransform();
-  });
-  el("zoom-in").addEventListener("click", () => { treeView.scale = Math.min(2, treeView.scale + 0.15); applyTreeTransform(); });
-  el("zoom-out").addEventListener("click", () => { treeView.scale = Math.max(0.4, treeView.scale - 0.15); applyTreeTransform(); });
-  el("zoom-reset").addEventListener("click", () => { treeView.x = 40; treeView.y = 40; treeView.scale = 1; applyTreeTransform(); });
-})();
-
-function nodeDiv(x, y, extraClass, innerHtml) {
-  return `<div class="tree-node ${extraClass}" style="left:${x}px; top:${y}px;">${innerHtml}</div>`;
-}
-
-function edgeDiv(x1, y1, x2, y2, extraClass) {
-  const dx = x2 - x1, dy = y2 - y1;
-  const length = Math.sqrt(dx * dx + dy * dy);
-  const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-  return `<div class="tree-edge ${extraClass}" style="left:${x1}px; top:${y1}px; width:${length}px; transform: rotate(${angle}deg);"></div>`;
-}
+// Which action rows the player has opened or closed (action name -> bool).
+// Rows not in the map fall back to "recommended row open, others closed".
+const flowOpen = new Map();
 
 function branchClass(label) {
   const l = label.toLowerCase();
@@ -528,15 +590,19 @@ function branchClass(label) {
   if (l.includes("filler") || l.includes("eligible")) return "outcome-filler";
   if (l.includes("impossible")) return "outcome-impossible";
   if (l.startsWith("removes")) return "outcome-removed";
-  return "";
+  return "outcome-other";
 }
+
+const fmtPct = (p) => `${(p * 100).toFixed(1)}%`;
 
 async function renderTree() {
   const canvas = el("tree-canvas");
   if (!state.craft.sessionId) {
-    canvas.innerHTML = '<div class="empty-state" style="position:absolute;width:400px;">Start a crafting session to see the decision tree.</div>';
+    canvas.innerHTML = '<div class="empty-state"><p class="empty-title">No crafting session yet</p><p>Choose a base type and press Start crafting to see your options and their odds.</p></div>';
     return;
   }
+
+  canvas.innerHTML = '<div class="empty-state" role="status"><div class="spinner"></div><p>Working out the odds</p></div>';
 
   const strategies = await fetchStrategies();
   renderStrategies(strategies);
@@ -544,23 +610,23 @@ async function renderTree() {
   const s = state.craft.state;
   const actions = state.craft.availableActions;
 
-  const currentX = 20, currentY = 220;
-  let html = nodeDiv(currentX, currentY, "current", `
-    <div class="node-title">${escapeHtml(s.base_type)}</div>
-    <div class="node-sub">${stateSummaryText(s)}</div>
-  `);
+  const currentHtml = `
+    <div class="flow-current">
+      <div>
+        <div class="flow-here">You are here</div>
+        <div class="flow-current-name">${escapeHtml(s.base_type)}</div>
+      </div>
+      <div class="tags">${stateTags(s)}</div>
+    </div>`;
 
   if (!actions.length) {
-    html += nodeDiv(currentX + 300, currentY, "outcome-ideal", `<div class="node-title">Craft completed</div><div class="node-sub">No further actions apply (corrupted, or slots full).</div>`);
-    html += edgeDiv(currentX + 230, currentY + 30, currentX + 300, currentY + 30, "");
-    canvas.innerHTML = html;
-    applyTreeTransform();
+    canvas.innerHTML = currentHtml + `
+      <div class="verdict green flow-done">
+        <div class="verdict-title">Craft finished</div>
+        <div class="what-why">No more currency can change this item: it's corrupted or every slot is full.</div>
+      </div>`;
     return;
   }
-
-  const actionX = currentX + 300;
-  const spacing = 220;
-  const actionYs = actions.map((_, i) => currentY - ((actions.length - 1) * spacing) / 2 + i * spacing);
 
   // Fetch a preview simulation for each action, in parallel. If the player
   // picked a specific target mod for an action, simulate against that
@@ -574,41 +640,63 @@ async function renderTree() {
     }).then((r) => r.json()).catch(() => null)
   ));
 
-  const recommendedIdx = 0; // first available action is the cheapest/simplest -- the one we visually highlight
+  const recommendedIdx = 0; // first available action is the cheapest/simplest -- the one we highlight
 
-  actions.forEach((action, i) => {
-    const y = actionYs[i];
+  const rowsHtml = actions.map((action, i) => {
     const isRecommended = i === recommendedIdx;
-    html += edgeDiv(currentX + 230, currentY + 30, actionX, y + 30, isRecommended ? "recommended" : "");
+    const isOpen = flowOpen.has(action) ? flowOpen.get(action) : isRecommended;
     const result = simResults[i];
-    const cost = result ? fmtCraftCost(result.currency_cost_chaos) : "?";
+    const branches = (result && result.branches) || [];
+    const cost = result ? fmtCraftCost(result.currency_cost_chaos) : "unknown";
     const targetId = state.craft.targets[action];
-    html += nodeDiv(actionX, y, isRecommended ? "recommended" : "", `
-      <div class="node-title">${escapeHtml(action)}</div>
-      <div class="node-cost">Cost: ${cost}</div>
-      ${targetId ? `<div class="node-sub">Targeting a specific mod</div>` : ""}
-      <button class="pick-btn" data-target-action="${escapeHtml(action)}">${targetId ? "Change target" : "Target a specific mod"} &rarr;</button>
-    `);
+    const bodyId = `flow-body-${i}`;
 
-    if (result && result.branches && result.branches.length) {
-      const branchX = actionX + 300;
-      const branchSpacing = 150;
-      const branchYs = result.branches.map((_, bi) => y - ((result.branches.length - 1) * branchSpacing) / 2 + bi * branchSpacing);
-      result.branches.forEach((branch, bi) => {
-        const by = branchYs[bi];
-        html += edgeDiv(actionX + 230, y + 30, branchX, by + 30, isRecommended ? "recommended" : "");
-        html += nodeDiv(branchX, by, branchClass(branch.label), `
-          <div class="node-title">${escapeHtml(branch.label)}</div>
-          <div class="node-prob">${(branch.probability * 100).toFixed(1)}%</div>
-          <div class="node-sub">${escapeHtml(branch.description)}</div>
-          <button class="pick-btn" data-commit-action="${escapeHtml(action)}" data-commit-label="${escapeHtml(branch.label)}" data-cost="${result.currency_cost_chaos ?? 0}">This is what I got &rarr;</button>
-        `);
-      });
-    }
+    const oddsHtml = branches.length
+      ? `<div class="odds" role="img" aria-label="${escapeHtml(branches.map((b) => `${b.label} ${fmtPct(b.probability)}`).join(", "))}">
+          ${branches.filter((b) => b.probability > 0).map((b) => `
+            <span class="odds-seg ${branchClass(b.label)}" style="flex-grow:${b.probability}" title="${escapeHtml(b.label)}: ${fmtPct(b.probability)}"></span>
+          `).join("")}
+        </div>`
+      : `<div class="odds-missing">Couldn't load the odds for this action.</div>`;
+
+    const outcomesHtml = branches.map((b) => `
+      <button type="button" class="outcome ${branchClass(b.label)}" data-commit-action="${escapeHtml(action)}" data-commit-label="${escapeHtml(b.label)}" data-cost="${result.currency_cost_chaos ?? 0}">
+        <span class="outcome-pct">${fmtPct(b.probability)}</span>
+        <span class="outcome-label">${escapeHtml(b.label)}</span>
+        <span class="outcome-desc">${escapeHtml(b.description)}</span>
+        <span class="outcome-cta">I got this</span>
+      </button>
+    `).join("");
+
+    return `
+      <section class="flow-action${isRecommended ? " is-recommended" : ""}${isOpen ? " is-open" : ""}" data-action="${escapeHtml(action)}">
+        <button type="button" class="flow-head" aria-expanded="${isOpen}" aria-controls="${bodyId}">
+          <span class="flow-name">${escapeHtml(action)}${isRecommended ? '<span class="badge gold">Recommended</span>' : ""}</span>
+          <span class="flow-cost">Costs <b>${escapeHtml(cost)}</b></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        ${oddsHtml}
+        <div class="flow-body" id="${bodyId}">
+          <div class="flow-target">
+            <span>${targetId ? "Odds shown for the mod you're aiming for." : "Odds shown by outcome type."}</span>
+            <button type="button" class="btn btn--small" data-target-action="${escapeHtml(action)}">${targetId ? "Change target mod" : "Aim for a specific mod"}</button>
+          </div>
+          <div class="outcomes">${outcomesHtml}</div>
+        </div>
+      </section>`;
+  }).join("");
+
+  canvas.innerHTML = currentHtml + `<div class="flow-actions">${rowsHtml}</div>`;
+
+  canvas.querySelectorAll(".flow-head").forEach((head) => {
+    head.addEventListener("click", () => {
+      const row = head.closest(".flow-action");
+      const open = !row.classList.contains("is-open");
+      row.classList.toggle("is-open", open);
+      head.setAttribute("aria-expanded", String(open));
+      flowOpen.set(row.dataset.action, open);
+    });
   });
-
-  canvas.innerHTML = html;
-  applyTreeTransform();
 
   canvas.querySelectorAll("button[data-commit-action]").forEach((btn) => {
     btn.addEventListener("click", () => promptCommit(btn.dataset.commitAction, btn.dataset.commitLabel, parseFloat(btn.dataset.cost)));
@@ -619,7 +707,6 @@ async function renderTree() {
 }
 
 async function openTargetPickerModal(action) {
-  const root = el("modal-root");
   let pool = { prefixes: [], suffixes: [] };
   try {
     const resp = await fetch(`/api/crafting/session/${state.craft.sessionId}/eligible-mods`);
@@ -627,25 +714,19 @@ async function openTargetPickerModal(action) {
   } catch (e) { /* non-fatal -- picker just shows no options */ }
   const all = [...pool.prefixes, ...pool.suffixes];
 
-  root.innerHTML = `
-    <div class="modal-backdrop" id="modal-backdrop">
-      <div class="modal">
-        <span class="close" id="modal-close">close &#10005;</span>
-        <h2>Target a specific mod with ${escapeHtml(action)}</h2>
-        <p class="what-why">Pick the exact mod you're aiming for. The tree will show the real odds of hitting it from the current eligible pool (${all.length} mod(s) right now), instead of just the general Acceptable/Filler split.</p>
-        <div class="craft-field">
-          <label>Mod text</label>
-          <input type="text" id="target-input" list="target-list" placeholder="e.g. to maximum Life">
-          <datalist id="target-list">${all.map((m) => `<option value="${escapeHtml(m.text)}">`).join("")}</datalist>
-        </div>
-        <button class="craft-btn" id="target-confirm">Set target</button>
-        <button class="craft-btn secondary" id="target-clear">Clear target</button>
+  openModal(`<h2 id="modal-title">Aim for a specific mod with ${escapeHtml(action)}</h2>`, `
+      <p class="what-why">Pick the mod you want. The odds will show your real chance of hitting it from the ${all.length} ${all.length === 1 ? "mod" : "mods"} that can roll right now, instead of the general outcome types.</p>
+      <div class="field">
+        <label for="target-input">Mod</label>
+        <input class="input" type="text" id="target-input" list="target-list" placeholder="For example: to maximum Life">
+        <datalist id="target-list">${all.map((m) => `<option value="${escapeHtml(m.text)}">`).join("")}</datalist>
       </div>
-    </div>
-  `;
-  const close = () => { root.innerHTML = ""; };
-  el("modal-close").addEventListener("click", close);
-  el("modal-backdrop").addEventListener("click", (e) => { if (e.target.id === "modal-backdrop") close(); });
+      <div class="modal-actions">
+        <button type="button" class="btn btn--primary" id="target-confirm">Aim for this mod</button>
+        <button type="button" class="btn" id="target-clear">Clear target</button>
+      </div>
+    `);
+  const close = closeModal;
   el("target-clear").addEventListener("click", async () => { delete state.craft.targets[action]; close(); await renderTree(); });
   el("target-confirm").addEventListener("click", async () => {
     const text = el("target-input").value.trim().toLowerCase();
@@ -681,7 +762,6 @@ async function promptCommit(action, branchLabel, costChaos) {
 }
 
 async function openMatchPickerModal(action, branchLabel, costChaos) {
-  const root = el("modal-root");
   let pool = { prefixes: [], suffixes: [] };
   try {
     const resp = await fetch(`/api/crafting/session/${state.craft.sessionId}/eligible-mods`);
@@ -689,25 +769,19 @@ async function openMatchPickerModal(action, branchLabel, costChaos) {
   } catch (e) { /* fall back to free-text only */ }
   const all = [...pool.prefixes, ...pool.suffixes];
 
-  root.innerHTML = `
-    <div class="modal-backdrop" id="modal-backdrop">
-      <div class="modal">
-        <span class="close" id="modal-close">close &#10005;</span>
-        <h2>What did you actually get?</h2>
-        <p class="what-why">You picked <b>${escapeHtml(branchLabel)}</b> for <b>${escapeHtml(action)}</b>. Match the exact mod so the tree recalculates from the real result, or skip to just record the category.</p>
-        <div class="craft-field">
-          <label>Mod text (start typing to search the real eligible pool)</label>
-          <input type="text" id="match-input" list="match-list" placeholder="e.g. to maximum Life">
-          <datalist id="match-list">${all.map((m) => `<option value="${escapeHtml(m.text)}">`).join("")}</datalist>
-        </div>
-        <button class="craft-btn" id="match-confirm">Confirm</button>
-        <button class="craft-btn secondary" id="match-skip">Skip (record category only)</button>
+  openModal(`<h2 id="modal-title">Which mod did you get?</h2>`, `
+      <p class="what-why">You used <b>${escapeHtml(action)}</b> and got <b>${escapeHtml(branchLabel)}</b>. Pick the exact mod so the next odds start from your real item, or skip to record only the outcome type.</p>
+      <div class="field">
+        <label for="match-input">Mod (type to search what can roll)</label>
+        <input class="input" type="text" id="match-input" list="match-list" placeholder="For example: to maximum Life">
+        <datalist id="match-list">${all.map((m) => `<option value="${escapeHtml(m.text)}">`).join("")}</datalist>
       </div>
-    </div>
-  `;
-  const close = () => { root.innerHTML = ""; };
-  el("modal-close").addEventListener("click", close);
-  el("modal-backdrop").addEventListener("click", (e) => { if (e.target.id === "modal-backdrop") close(); });
+      <div class="modal-actions">
+        <button type="button" class="btn btn--primary" id="match-confirm">Record this mod</button>
+        <button type="button" class="btn" id="match-skip">Skip, record outcome only</button>
+      </div>
+    `);
+  const close = closeModal;
   el("match-skip").addEventListener("click", () => { close(); sendCommit(action, null, null, costChaos); });
   el("match-confirm").addEventListener("click", () => {
     const text = el("match-input").value.trim();
