@@ -1,0 +1,117 @@
+{
+  "result": [
+    {
+      "id": "item-rare-body-1",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-12-18T10:00:00Z",
+        "stash": {"name": "Selling", "x": 0, "y": 0},
+        "price": {"type": "~price", "amount": 5, "currency": "exalted"},
+        "account": {"name": "TestAccount#1234"}
+      },
+      "item": {
+        "id": "item-rare-body-1",
+        "name": "",
+        "typeLine": "Gilded Hauberk",
+        "baseType": "Gilded Hauberk",
+        "rarity": "Rare",
+        "ilvl": 82,
+        "identified": true,
+        "note": "~price 5 exalted",
+        "properties": [{"name": "[Armour]", "values": [["350", 0]], "displayMode": 0, "type": 16}],
+        "explicitMods": [
+          {"description": "+85 to maximum Life", "domain": "explicit", "hash": "stat.explicit.stat_3299347043", "mods": [{"tier": "P1", "level": 80}]},
+          {"description": "+40% to Fire Resistance", "domain": "explicit", "hash": "stat.explicit.stat_3372524247", "mods": [{"tier": "S1", "level": 60}]},
+          {"description": "+30% to Cold Resistance", "domain": "explicit", "hash": "stat.explicit.stat_4220027924", "mods": [{"tier": "S3", "level": 40}]}
+        ]
+      }
+    },
+    {
+      "id": "item-currency-1",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-12-18T10:00:00Z",
+        "stash": {"name": "Currency", "x": 1, "y": 0},
+        "price": {"type": "~price", "amount": 1, "currency": "chaos"},
+        "account": {"name": "TestAccount#1234"}
+      },
+      "item": {
+        "id": "item-currency-1",
+        "name": "Exalted Orb",
+        "typeLine": "Exalted Orb",
+        "baseType": "Exalted Orb",
+        "rarity": "Currency",
+        "ilvl": 0,
+        "identified": true,
+        "stackSize": 12,
+        "note": "~price 1 chaos"
+      }
+    },
+    {
+      "id": "item-unique-1",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-12-18T10:00:00Z",
+        "stash": {"name": "Uniques", "x": 2, "y": 0},
+        "price": {"type": "~price", "amount": 2, "currency": "divine"},
+        "account": {"name": "TestAccount#1234"}
+      },
+      "item": {
+        "id": "item-unique-1",
+        "name": "Belmund's Bane",
+        "typeLine": "Winged Dagger",
+        "baseType": "Winged Dagger",
+        "rarity": "Unique",
+        "ilvl": 68,
+        "identified": true,
+        "corrupted": false,
+        "note": "~price 2 divine"
+      }
+    },
+    {
+      "id": "item-normal-1",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-12-18T10:00:00Z",
+        "stash": {"name": "~price 1 transmute", "x": 3, "y": 0},
+        "price": {"type": "~price", "amount": 1, "currency": "transmute"},
+        "account": {"name": "TestAccount#1234"}
+      },
+      "item": {
+        "id": "item-normal-1",
+        "name": "",
+        "typeLine": "Fierce Greathelm",
+        "baseType": "Fierce Greathelm",
+        "rarity": "Normal",
+        "ilvl": 70,
+        "identified": true
+      }
+    },
+    {
+      "id": "item-rare-full-1",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-12-18T10:00:00Z",
+        "stash": {"name": "Junk", "x": 4, "y": 0},
+        "account": {"name": "TestAccount#1234"}
+      },
+      "item": {
+        "id": "item-rare-full-1",
+        "name": "",
+        "typeLine": "Expert Leather Belt",
+        "baseType": "Expert Leather Belt",
+        "rarity": "Rare",
+        "ilvl": 60,
+        "identified": true,
+        "explicitMods": [
+          {"description": "+12 to Strength", "domain": "explicit", "hash": "stat.explicit.stat_1", "mods": [{"tier": "P6"}]},
+          {"description": "+8% increased Attributes", "domain": "explicit", "hash": "stat.explicit.stat_2", "mods": [{"tier": "S6"}]},
+          {"description": "+10 to Evasion", "domain": "explicit", "hash": "stat.explicit.stat_3", "mods": [{"tier": "P6"}]},
+          {"description": "+3% increased Rarity", "domain": "explicit", "hash": "stat.explicit.stat_4", "mods": [{"tier": "S6"}]},
+          {"description": "+5 to Mana", "domain": "explicit", "hash": "stat.explicit.stat_5", "mods": [{"tier": "P6"}]},
+          {"description": "+4% to Chaos Resistance", "domain": "explicit", "hash": "stat.explicit.stat_6", "mods": [{"tier": "S6"}]}
+        ]
+      }
+    }
+  ]
+}

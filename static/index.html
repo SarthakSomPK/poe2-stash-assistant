@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PoE2 Stash Assistant</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>PoE2 Stash Assistant</h1>
+      <div class="subtitle">Trading &amp; crafting recommendations from your public stash tabs</div>
+    </div>
+    <div>
+      <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px;">Display currency</label>
+      <select class="currency-select" id="currency-select">
+        <option value="auto">Auto</option>
+        <option value="exalted">Exalted Orbs</option>
+        <option value="divine">Divine Orbs</option>
+        <option value="chaos">Chaos Orbs</option>
+      </select>
+    </div>
+  </header>
+
+  <nav class="tab-bar">
+    <button class="tab-btn active" data-tab="stash-tab">Stash Scan</button>
+    <button class="tab-btn" data-tab="craft-tab">Crafting Workstation</button>
+  </nav>
+
+  <!-- ===================== STASH SCAN TAB ===================== -->
+  <section id="stash-tab" class="tab-panel active">
+    <form class="scan-form" id="scan-form">
+      <input type="text" id="account-name" placeholder="Account name, e.g. YourName#1234" required>
+      <select id="league"></select>
+      <button type="submit" id="scan-btn">Scan stash</button>
+    </form>
+
+    <div id="error-container"></div>
+
+    <div class="limitations" id="limitations" style="display:none;"></div>
+
+    <div id="summary-container"></div>
+
+    <div class="filters" id="filters" style="display:none;">
+      <select id="filter-action">
+        <option value="">All actions</option>
+      </select>
+      <select id="filter-rarity">
+        <option value="">All rarities</option>
+        <option value="Normal">Normal</option>
+        <option value="Magic">Magic</option>
+        <option value="Rare">Rare</option>
+        <option value="Unique">Unique</option>
+        <option value="Currency">Currency</option>
+      </select>
+      <select id="sort-by">
+        <option value="value_desc">Sort: Value (high to low)</option>
+        <option value="value_asc">Sort: Value (low to high)</option>
+        <option value="name">Sort: Name</option>
+      </select>
+      <input type="text" id="filter-search" placeholder="Search name/base...">
+    </div>
+
+    <div class="item-list" id="item-list">
+      <div class="empty-state">Enter your account name (as shown on the trade site, e.g. Name#1234) and a league, then scan.
+      Only items in stash tabs you've marked <b>Public</b> will show up here.</div>
+    </div>
+  </section>
+
+  <!-- ===================== CRAFTING WORKSTATION TAB ===================== -->
+  <section id="craft-tab" class="tab-panel workstation">
+    <div class="craft-grid">
+      <div>
+        <div class="craft-panel" style="margin-bottom:14px;">
+          <h3>Character</h3>
+          <div class="craft-field">
+            <label>Class</label>
+            <select id="char-class"></select>
+          </div>
+          <div class="craft-field">
+            <label>Ascendancy</label>
+            <select id="char-ascendancy"></select>
+          </div>
+          <div class="craft-field">
+            <label>Currently equipped item in this slot (optional — paste in-game item text, Ctrl+C on the item)</label>
+            <textarea id="current-item-text" placeholder="Item Class: ...&#10;Rarity: ...&#10;..."></textarea>
+          </div>
+        </div>
+
+        <div class="craft-panel">
+          <h3>Item to craft</h3>
+          <div class="craft-field">
+            <label>Base type</label>
+            <input type="text" id="base-type-search" list="base-type-list" placeholder="Start typing, e.g. Gilded Hauberk">
+            <datalist id="base-type-list"></datalist>
+          </div>
+          <div class="craft-field">
+            <label>Item level</label>
+            <input type="number" id="craft-ilvl" value="82" min="1" max="100">
+          </div>
+          <div class="craft-field">
+            <label>Starting rarity</label>
+            <select id="craft-rarity">
+              <option value="Normal">Normal</option>
+              <option value="Magic">Magic</option>
+              <option value="Rare">Rare</option>
+            </select>
+          </div>
+          <button type="button" class="craft-btn" id="start-session-btn">Start crafting session</button>
+        </div>
+
+        <div class="craft-panel" style="margin-top:14px;">
+          <h3>Guidance mode</h3>
+          <div class="mode-toggle">
+            <button type="button" id="mode-guided" class="active">Step-by-step</button>
+            <button type="button" id="mode-advanced">Advanced simulation</button>
+          </div>
+          <div class="history-list" id="history-list"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="budget-tracker">
+          <div>Running cost so far</div>
+          <div class="amount" id="budget-amount">0c</div>
+        </div>
+
+        <div id="strategy-container"></div>
+
+        <div class="craft-panel" style="margin-top:14px;">
+          <h3>Decision tree <span style="color:var(--muted);font-weight:400;font-size:11px;">(drag to pan, scroll to zoom)</span></h3>
+          <div class="tree-viewport" id="tree-viewport">
+            <div class="tree-controls">
+              <button type="button" id="zoom-in">+</button>
+              <button type="button" id="zoom-out">&minus;</button>
+              <button type="button" id="zoom-reset">&#8634;</button>
+            </div>
+            <div class="tree-canvas" id="tree-canvas">
+              <div class="empty-state" style="position:absolute;width:400px;">Start a crafting session to see the decision tree.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="modal-root"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

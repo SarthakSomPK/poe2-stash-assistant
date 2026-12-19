@@ -1,0 +1,1871 @@
+﻿{
+    "result":  [
+                   {
+                       "id":  "b7809c052b98f5d6819f5cd7076444eb36b2956ad421753626c953a15a22b39b",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-16T06:51:10Z",
+                                       "stash":  {
+                                                     "name":  "Selling",
+                                                     "x":  2,
+                                                     "y":  10
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "Xavaus#4430",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "Donnasrealman",
+                                                       "language":  "en_US",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@Donnasrealman Hi, I would like to buy your Fierce Greathelm listed for 1 transmute in Conquerors of Wraeclast (stash tab \"Selling\"; position: left 3, top 11)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  2,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL0Jhc2V0eXBlcy9IZWxtZXRTdHIwOCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c37c9ac420/HelmetStr08.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "b7809c052b98f5d6819f5cd7076444eb36b2956ad421753626c953a15a22b39b",
+                                    "name":  "",
+                                    "typeLine":  "Fierce Greathelm",
+                                    "baseType":  "Fierce Greathelm",
+                                    "rarity":  "Normal",
+                                    "ilvl":  70,
+                                    "identified":  true,
+                                    "note":  "~price 1 transmute",
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Helmet",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[Armour]",
+                                                           "values":  [
+                                                                          [
+                                                                              "260",
+                                                                              0
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  16
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "51",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         },
+                                                         {
+                                                             "name":  "[Strength|Str]",
+                                                             "values":  [
+                                                                            [
+                                                                                "73",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  63
+                                                         }
+                                                     ],
+                                    "frameType":  0,
+                                    "frameTypeId":  "Normal",
+                                    "extended":  {
+                                                     "ar":  312,
+                                                     "ar_aug":  true,
+                                                     "hashes":  {
+
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "ac1d852753a1a33f5d449bdc983cc1afb669a4ee4a214c391abb4892fd65581f",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-16T18:49:52Z",
+                                       "stash":  {
+                                                     "name":  "~price 1 transmute",
+                                                     "x":  6,
+                                                     "y":  18
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "Jersey#3725",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "_DuskBlade_",
+                                                       "language":  "ru_RU",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@_DuskBlade_ ÐÐ´ÑÐ°Ð²ÑÑÐ²ÑÐ¹ÑÐµ, Ñ\u0085Ð¾ÑÑ ÐºÑÐ¿Ð¸ÑÑ Ñ Ð²Ð°Ñ  ÐÐ¾ÑÑÐ½ÑÐ¹ Ð¿Ð»Ð°Ñ ÑÐ³Ð»ÐµÐ¹ Ð·Ð° 1 transmute Ð² Ð»Ð¸Ð³Ðµ Conquerors of Wraeclast (ÑÐµÐºÑÐ¸Ñ \"~price 1 transmute\"; Ð¿Ð¾Ð·Ð¸ÑÐ¸Ñ: 7 ÑÑÐ¾Ð»Ð±ÐµÑ, 19 ÑÑÐ´)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  3,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9CYXNldHlwZXMvQm9keURleEludDAyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/31d5df47b6/BodyDexInt02.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "ac1d852753a1a33f5d449bdc983cc1afb669a4ee4a214c391abb4892fd65581f",
+                                    "name":  "",
+                                    "typeLine":  "Shadowy Waxed Jacket of the Whelpling",
+                                    "baseType":  "Waxed Jacket",
+                                    "rarity":  "Magic",
+                                    "ilvl":  15,
+                                    "identified":  true,
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Body Armour",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[Evasion|Evasion Rating]",
+                                                           "values":  [
+                                                                          [
+                                                                              "63",
+                                                                              1
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  17
+                                                       },
+                                                       {
+                                                           "name":  "[EnergyShield|Energy Shield]",
+                                                           "values":  [
+                                                                          [
+                                                                              "29",
+                                                                              1
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  18
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "11",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         },
+                                                         {
+                                                             "name":  "[Dexterity|Dex]",
+                                                             "values":  [
+                                                                            [
+                                                                                "13",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  64
+                                                         },
+                                                         {
+                                                             "name":  "[Intelligence|Int]",
+                                                             "values":  [
+                                                                            [
+                                                                                "13",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  65
+                                                         }
+                                                     ],
+                                    "explicitMods":  [
+                                                         {
+                                                             "description":  "18% increased [Evasion] and [EnergyShield|Energy Shield]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_1999113824",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Shadowy",
+                                                                              "tier":  "P8",
+                                                                              "level":  2,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "15",
+                                                                                                     "max":  "26"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+10% to [Resistances|Fire Resistance]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3372524247",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of the Whelpling",
+                                                                              "tier":  "S8",
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "6",
+                                                                                                     "max":  "10"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         }
+                                                     ],
+                                    "frameType":  1,
+                                    "frameTypeId":  "Magic",
+                                    "extended":  {
+                                                     "ev":  75,
+                                                     "ev_aug":  true,
+                                                     "es":  35,
+                                                     "es_aug":  true,
+                                                     "hashes":  {
+                                                                    "explicit":  [
+                                                                                     [
+                                                                                         "explicit.stat_1999113824",
+                                                                                         [
+                                                                                             1
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3372524247",
+                                                                                         [
+                                                                                             0
+                                                                                         ]
+                                                                                     ]
+                                                                                 ]
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "3f65f40385b8d34da8cf99e9307e5e1500d8d109e02487af79fea0f34081f0f1",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-19T08:55:18Z",
+                                       "stash":  {
+                                                     "name":  "Ð¢Ð¾ÑÐ³Ð¾Ð²Ð»Ñ",
+                                                     "x":  3,
+                                                     "y":  11
+                                                 },
+                                       "price":  {
+                                                     "type":  "~b/o",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "xxxspotxxx#1124",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "Elderoth",
+                                                       "language":  "ru_RU",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@Elderoth ÐÐ´ÑÐ°Ð²ÑÑÐ²ÑÐ¹ÑÐµ, Ñ\u0085Ð¾ÑÑ ÐºÑÐ¿Ð¸ÑÑ Ñ Ð²Ð°Ñ  Ð¡Ð¾Ð»Ð½ÐµÑÐ½ÑÐ¹ Ð°Ð¼ÑÐ»ÐµÑ ÑÐ½ÑÑÐ·Ð¸Ð°Ð·Ð¼Ð° Ð·Ð° 1 transmute Ð² Ð»Ð¸Ð³Ðµ Conquerors of Wraeclast (ÑÐµÐºÑÐ¸Ñ \"Ð¢Ð¾ÑÐ³Ð¾Ð²Ð»Ñ\"; Ð¿Ð¾Ð·Ð¸ÑÐ¸Ñ: 4 ÑÑÐ¾Ð»Ð±ÐµÑ, 12 ÑÑÐ´)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  1,
+                                    "h":  1,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9CYXNldHlwZXMvU29sYXJBbXVsZXQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f23b75f540/SolarAmulet.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "3f65f40385b8d34da8cf99e9307e5e1500d8d109e02487af79fea0f34081f0f1",
+                                    "name":  "",
+                                    "typeLine":  "Apprentice\u0027s Solar Amulet of Elation",
+                                    "baseType":  "Solar Amulet",
+                                    "rarity":  "Magic",
+                                    "ilvl":  36,
+                                    "identified":  true,
+                                    "note":  "~b/o 1 transmute",
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Amulet",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "30",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         }
+                                                     ],
+                                    "implicitMods":  [
+                                                         {
+                                                             "description":  "+10 to [Spirit|Spirit]",
+                                                             "domain":  "implicit",
+                                                             "hash":  "stat.implicit.stat_3981240776",
+                                                             "mods":  [
+                                                                          {
+                                                                              "level":  38,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "10",
+                                                                                                     "max":  "15"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         }
+                                                     ],
+                                    "explicitMods":  [
+                                                         {
+                                                             "description":  "12% increased [Spell] Damage",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_2974417149",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Apprentice\u0027s",
+                                                                              "tier":  "P6",
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "9",
+                                                                                                     "max":  "14"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "39% increased Mana Regeneration Rate",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_789117908",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of Elation",
+                                                                              "tier":  "S4",
+                                                                              "level":  29,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "30",
+                                                                                                     "max":  "39"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         }
+                                                     ],
+                                    "frameType":  1,
+                                    "frameTypeId":  "Magic",
+                                    "extended":  {
+                                                     "hashes":  {
+                                                                    "explicit":  [
+                                                                                     [
+                                                                                         "explicit.stat_2974417149",
+                                                                                         [
+                                                                                             1
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_789117908",
+                                                                                         [
+                                                                                             0
+                                                                                         ]
+                                                                                     ]
+                                                                                 ],
+                                                                    "implicit":  [
+                                                                                     [
+                                                                                         "implicit.stat_3981240776",
+                                                                                         [
+                                                                                             0
+                                                                                         ]
+                                                                                     ]
+                                                                                 ]
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "042ca1357654e56ffbb558c2f796fbd292d2a52020bab10090d9c1f7379b86b7",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-19T04:39:52Z",
+                                       "stash":  {
+                                                     "name":  "ê±°ë ",
+                                                     "x":  19,
+                                                     "y":  15
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "Mint_2r#0691",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast",
+                                                                      "status":  "afk"
+                                                                  },
+                                                       "lastCharacterName":  "í¸í¸ë¥´ë¥´í¸í¸ë¦°í¸í¸ë¦°í¸í¸ë¥´ë¥´í¸í¸ë¦°í¸í¸ë¦°",
+                                                       "language":  "ko_KR",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@í¸í¸ë¥´ë¥´í¸í¸ë¦°í¸í¸ë¦°í¸í¸ë¥´ë¥´í¸í¸ë¦°í¸í¸ë¦° ìë\u0085íì¸ì, 1 transmute(ì¼)ë¡ ì¬ë ¤ëì Conquerors of Wraeclast ë¦¬ê·¸ì ë¶ì¡± ê°ë©´(ì)ë¥¼ êµ¬ë§¤íê³  ì¶ìµëë¤ (ë³´ê´í¨ í­ \"ê±°ë \", ìì¹: ì¼ìª½ 20, ìë¨ 16)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  2,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL0Jhc2V0eXBlcy9IZWxtZXREZXhJbnQwNSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/a9d1297918/HelmetDexInt05.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "042ca1357654e56ffbb558c2f796fbd292d2a52020bab10090d9c1f7379b86b7",
+                                    "name":  "",
+                                    "typeLine":  "Tribal Mask",
+                                    "baseType":  "Tribal Mask",
+                                    "rarity":  "Normal",
+                                    "ilvl":  36,
+                                    "identified":  true,
+                                    "note":  "~price 1 transmute",
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Helmet",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[Evasion|Evasion Rating]",
+                                                           "values":  [
+                                                                          [
+                                                                              "87",
+                                                                              0
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  17
+                                                       },
+                                                       {
+                                                           "name":  "[EnergyShield|Energy Shield]",
+                                                           "values":  [
+                                                                          [
+                                                                              "30",
+                                                                              0
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  18
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "33",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         },
+                                                         {
+                                                             "name":  "[Dexterity|Dex]",
+                                                             "values":  [
+                                                                            [
+                                                                                "27",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  64
+                                                         },
+                                                         {
+                                                             "name":  "[Intelligence|Int]",
+                                                             "values":  [
+                                                                            [
+                                                                                "27",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  65
+                                                         }
+                                                     ],
+                                    "frameType":  0,
+                                    "frameTypeId":  "Normal",
+                                    "extended":  {
+                                                     "ev":  104,
+                                                     "ev_aug":  true,
+                                                     "es":  36,
+                                                     "es_aug":  true,
+                                                     "hashes":  {
+
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "65f5c8c116d06b2f060edf02bb3ec1889d3f08f761693221fa9e72b1ba2686c6",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-18T06:33:18Z",
+                                       "stash":  {
+                                                     "name":  "5",
+                                                     "x":  4,
+                                                     "y":  2
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "Fokid111#1635",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "Fragana",
+                                                       "language":  "ru_RU",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@Fragana ÐÐ´ÑÐ°Ð²ÑÑÐ²ÑÐ¹ÑÐµ, Ñ\u0085Ð¾ÑÑ ÐºÑÐ¿Ð¸ÑÑ Ñ Ð²Ð°Ñ ÐÑÐ¾ÐºÐ»ÑÑÐ°Ñ ÑÐ¿ÐµÑÐºÐ° ÐÐ»ÐµÑÑÐ½ÑÐµ ÑÐ°Ð½Ð´Ð°Ð»Ð¸Ð¸ Ð·Ð° 1 transmute Ð² Ð»Ð¸Ð³Ðµ Conquerors of Wraeclast (ÑÐµÐºÑÐ¸Ñ \"5\"; Ð¿Ð¾Ð·Ð¸ÑÐ¸Ñ: 5 ÑÑÐ¾Ð»Ð±ÐµÑ, 3 ÑÑÐ´)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  2,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnQwMiIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8a97a69384/BootsInt02.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "65f5c8c116d06b2f060edf02bb3ec1889d3f08f761693221fa9e72b1ba2686c6",
+                                    "fractured":  true,
+                                    "name":  "Damnation Spur",
+                                    "typeLine":  "Wrapped Sandals",
+                                    "baseType":  "Wrapped Sandals",
+                                    "rarity":  "Rare",
+                                    "ilvl":  27,
+                                    "identified":  true,
+                                    "note":  "~price 1 transmute",
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Boots",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[EnergyShield|Energy Shield]",
+                                                           "values":  [
+                                                                          [
+                                                                              "28",
+                                                                              1
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  18
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "20",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         },
+                                                         {
+                                                             "name":  "[Intelligence|Int]",
+                                                             "values":  [
+                                                                            [
+                                                                                "17",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  65
+                                                         }
+                                                     ],
+                                    "explicitMods":  [
+                                                         {
+                                                             "description":  "20% increased Movement Speed",
+                                                             "flags":  {
+                                                                           "fractured":  true,
+                                                                           "forgemarked":  true
+                                                                       },
+                                                             "domain":  "fractured",
+                                                             "hash":  "stat.fractured.stat_2250533757",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Stallion\u0027s",
+                                                                              "tier":  "P4",
+                                                                              "level":  33,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "20",
+                                                                                                     "max":  "20"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "25% increased [EnergyShield|Energy Shield]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_4015621042",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Protective",
+                                                                              "tier":  "P7",
+                                                                              "level":  2,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "15",
+                                                                                                     "max":  "26"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+40 to maximum Mana",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_1050105434",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Teal",
+                                                                              "tier":  "P6",
+                                                                              "level":  25,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "35",
+                                                                                                     "max":  "54"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "12% increased [ItemRarity|Rarity of Items] found",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3917489142",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of Raiding",
+                                                                              "tier":  "S2",
+                                                                              "level":  24,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "11",
+                                                                                                     "max":  "14"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "1.2 Life Regeneration per second",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3325883026",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of the Newt",
+                                                                              "tier":  "S8",
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "1",
+                                                                                                     "max":  "2"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         }
+                                                     ],
+                                    "forgemarked":  true,
+                                    "frameType":  2,
+                                    "frameTypeId":  "Rare",
+                                    "extended":  {
+                                                     "es":  33,
+                                                     "es_aug":  true,
+                                                     "hashes":  {
+                                                                    "explicit":  [
+                                                                                     [
+                                                                                         "explicit.stat_4015621042",
+                                                                                         [
+                                                                                             3
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_1050105434",
+                                                                                         [
+                                                                                             1
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3917489142",
+                                                                                         [
+                                                                                             2
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3325883026",
+                                                                                         [
+                                                                                             0
+                                                                                         ]
+                                                                                     ]
+                                                                                 ],
+                                                                    "fractured":  [
+                                                                                      [
+                                                                                          "fractured.stat_2250533757",
+                                                                                          [
+                                                                                              0
+                                                                                          ]
+                                                                                      ]
+                                                                                  ]
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "9f64507dfda52d043d1d1091e74cf9fc3603dce7b8452cbc52e113804721a4c1",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-19T09:16:17Z",
+                                       "stash":  {
+                                                     "name":  "~price 1 transmute",
+                                                     "x":  2,
+                                                     "y":  6
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "ê´42ì½#0258",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "ã\u0085ëì¼ë§ì¤í°ã\u0085",
+                                                       "language":  "ko_KR",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@ã\u0085ëì¼ë§ì¤í°ã\u0085 ìë\u0085íì¸ì, 1 transmute(ì¼)ë¡ ì¬ë ¤ëì Conquerors of Wraeclast ë¦¬ê·¸ì ë\u0085ìë¦¬ì í´ë¡ ëì  ì¸ê°(ì)ë¥¼ êµ¬ë§¤íê³  ì¶ìµëë¤ (ë³´ê´í¨ í­ \"~price 1 transmute\", ìì¹: ì¼ìª½ 3, ìë¨ 7)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  2,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvQmFzZXR5cGVzL0dsb3Zlc0RleEludDAzIiwidyI6MiwiaCI6Miwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/bdc7c3c15d/GlovesDexInt03.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "9f64507dfda52d043d1d1091e74cf9fc3603dce7b8452cbc52e113804721a4c1",
+                                    "name":  "Eagle Claw",
+                                    "typeLine":  "Spiral Wraps",
+                                    "baseType":  "Spiral Wraps",
+                                    "rarity":  "Rare",
+                                    "ilvl":  35,
+                                    "identified":  true,
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Gloves",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[Evasion|Evasion Rating]",
+                                                           "values":  [
+                                                                          [
+                                                                              "49",
+                                                                              1
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  17
+                                                       },
+                                                       {
+                                                           "name":  "[EnergyShield|Energy Shield]",
+                                                           "values":  [
+                                                                          [
+                                                                              "17",
+                                                                              1
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  18
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "33",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         },
+                                                         {
+                                                             "name":  "[Dexterity|Dex]",
+                                                             "values":  [
+                                                                            [
+                                                                                "24",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  64
+                                                         },
+                                                         {
+                                                             "name":  "[Intelligence|Int]",
+                                                             "values":  [
+                                                                            [
+                                                                                "24",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  65
+                                                         }
+                                                     ],
+                                    "explicitMods":  [
+                                                         {
+                                                             "description":  "14% increased [Evasion] and [EnergyShield|Energy Shield]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_1999113824",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Musician\u0027s",
+                                                                              "tier":  "P5",
+                                                                              "level":  16,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "14",
+                                                                                                     "max":  "20"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "Adds 1 to 26 [Lightning] damage to [Attack|Attacks]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_1754445556",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Crackling",
+                                                                              "tier":  "P6",
+                                                                              "level":  33,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "1",
+                                                                                                     "max":  "1"
+                                                                                                 },
+                                                                                                 {
+                                                                                                     "min":  "23",
+                                                                                                     "max":  "27"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+16 to maximum Life",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3299347043",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Musician\u0027s",
+                                                                              "tier":  "P5",
+                                                                              "level":  16,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "11",
+                                                                                                     "max":  "19"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+15% to [Resistances|Fire Resistance]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3372524247",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of the Salamander",
+                                                                              "tier":  "S7",
+                                                                              "level":  12,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "11",
+                                                                                                     "max":  "15"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+20% to [Resistances|Cold Resistance]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_4220027924",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of the Narwhal",
+                                                                              "tier":  "S6",
+                                                                              "level":  26,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "16",
+                                                                                                     "max":  "20"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "Gain 9 Life per enemy killed",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3695891184",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of Victory",
+                                                                              "tier":  "S7",
+                                                                              "level":  11,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "7",
+                                                                                                     "max":  "9"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         }
+                                                     ],
+                                    "frameType":  2,
+                                    "frameTypeId":  "Rare",
+                                    "extended":  {
+                                                     "ev":  59,
+                                                     "ev_aug":  true,
+                                                     "es":  21,
+                                                     "es_aug":  true,
+                                                     "hashes":  {
+                                                                    "explicit":  [
+                                                                                     [
+                                                                                         "explicit.stat_1999113824",
+                                                                                         [
+                                                                                             2
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_1754445556",
+                                                                                         [
+                                                                                             3
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3299347043",
+                                                                                         [
+                                                                                             2
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3372524247",
+                                                                                         [
+                                                                                             1
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_4220027924",
+                                                                                         [
+                                                                                             0
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3695891184",
+                                                                                         [
+                                                                                             4
+                                                                                         ]
+                                                                                     ]
+                                                                                 ]
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "e373d62670ef55ea938d60db13472456d1c647cd15177cdaf609713098d71b01",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-17T15:59:50Z",
+                                       "stash":  {
+                                                     "name":  "~price 1 transmute",
+                                                     "x":  5,
+                                                     "y":  3
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "maninglasses2#2655",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "Dzannenn",
+                                                       "language":  "en_US",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@Dzannenn Hi, I would like to buy your Woe March Rawhide Boots listed for 1 transmute in Conquerors of Wraeclast (stash tab \"~price 1 transmute\"; position: left 6, top 4)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  2,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNEZXgwMSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b407d5e703/BootsDex01.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "e373d62670ef55ea938d60db13472456d1c647cd15177cdaf609713098d71b01",
+                                    "name":  "Woe March",
+                                    "typeLine":  "Rawhide Boots",
+                                    "baseType":  "Rawhide Boots",
+                                    "rarity":  "Rare",
+                                    "ilvl":  12,
+                                    "identified":  true,
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Boots",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[Evasion|Evasion Rating]",
+                                                           "values":  [
+                                                                          [
+                                                                              "18",
+                                                                              1
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  17
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "8",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         }
+                                                     ],
+                                    "explicitMods":  [
+                                                         {
+                                                             "description":  "10% increased Movement Speed",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_2250533757",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Runner\u0027s",
+                                                                              "tier":  "P6",
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "10",
+                                                                                                     "max":  "10"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "19% increased [Evasion|Evasion] Rating",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_124859000",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Shade\u0027s",
+                                                                              "tier":  "P7",
+                                                                              "level":  2,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "15",
+                                                                                                     "max":  "26"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+12 to [Dexterity|Dexterity]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3261801346",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of the Lynx",
+                                                                              "tier":  "S7",
+                                                                              "level":  11,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "9",
+                                                                                                     "max":  "12"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         }
+                                                     ],
+                                    "frameType":  2,
+                                    "frameTypeId":  "Rare",
+                                    "extended":  {
+                                                     "ev":  21,
+                                                     "ev_aug":  true,
+                                                     "hashes":  {
+                                                                    "explicit":  [
+                                                                                     [
+                                                                                         "explicit.stat_2250533757",
+                                                                                         [
+                                                                                             0
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_124859000",
+                                                                                         [
+                                                                                             2
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3261801346",
+                                                                                         [
+                                                                                             1
+                                                                                         ]
+                                                                                     ]
+                                                                                 ]
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "01eb267afd155b935244bd7594a30e02bb3463fe28db649c19d1eb0cc1b6bd33",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-18T09:26:47Z",
+                                       "stash":  {
+                                                     "name":  "~price 1 transmute",
+                                                     "x":  0,
+                                                     "y":  0
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "ê´42ì½#0258",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "ã\u0085ëì¼ë§ì¤í°ã\u0085",
+                                                       "language":  "ko_KR",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@ã\u0085ëì¼ë§ì¤í°ã\u0085 ìë\u0085íì¸ì, 1 transmute(ì¼)ë¡ ì¬ë ¤ëì Conquerors of Wraeclast ë¦¬ê·¸ì ê· ì´ ì¼êµ´ í©í¼ í°ìë¼(ì)ë¥¼ êµ¬ë§¤íê³  ì¶ìµëë¤ (ë³´ê´í¨ í­ \"~price 1 transmute\", ìì¹: ì¼ìª½ 1, ìë¨ 1)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  2,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL0Jhc2V0eXBlcy9IZWxtZXRJbnQxMCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3da5004491/HelmetInt10.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "01eb267afd155b935244bd7594a30e02bb3463fe28db649c19d1eb0cc1b6bd33",
+                                    "name":  "Rift Visage",
+                                    "typeLine":  "Twilight Tiara",
+                                    "baseType":  "Twilight Tiara",
+                                    "rarity":  "Rare",
+                                    "ilvl":  61,
+                                    "identified":  true,
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Helmet",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[EnergyShield|Energy Shield]",
+                                                           "values":  [
+                                                                          [
+                                                                              "108",
+                                                                              1
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  18
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "59",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         },
+                                                         {
+                                                             "name":  "[Intelligence|Int]",
+                                                             "values":  [
+                                                                            [
+                                                                                "62",
+                                                                                1
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  65
+                                                         }
+                                                     ],
+                                    "explicitMods":  [
+                                                         {
+                                                             "description":  "28% increased [EnergyShield|Energy Shield]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_4015621042",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Strong-Willed",
+                                                                              "tier":  "P6",
+                                                                              "level":  16,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "27",
+                                                                                                     "max":  "42"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+147 to maximum Life",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3299347043",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Athlete\u0027s",
+                                                                              "tier":  "P2",
+                                                                              "level":  60,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "140",
+                                                                                                     "max":  "159"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+22 to maximum Mana",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_1050105434",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Cobalt",
+                                                                              "tier":  "P9",
+                                                                              "level":  6,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "15",
+                                                                                                     "max":  "24"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "25% reduced [Attributes|Attribute] Requirements",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_3639275092",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of the Talented",
+                                                                              "tier":  "S3",
+                                                                              "level":  40,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "-25",
+                                                                                                     "max":  "-25"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         }
+                                                     ],
+                                    "frameType":  2,
+                                    "frameTypeId":  "Rare",
+                                    "extended":  {
+                                                     "es":  129,
+                                                     "es_aug":  true,
+                                                     "hashes":  {
+                                                                    "explicit":  [
+                                                                                     [
+                                                                                         "explicit.stat_4015621042",
+                                                                                         [
+                                                                                             2
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3299347043",
+                                                                                         [
+                                                                                             3
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_1050105434",
+                                                                                         [
+                                                                                             1
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_3639275092",
+                                                                                         [
+                                                                                             0
+                                                                                         ]
+                                                                                     ]
+                                                                                 ]
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "4cfbe81398dfd07d817c07bc2f37205d62fb2ec47e5b360a0e49291b2259d244",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-17T10:08:36Z",
+                                       "stash":  {
+                                                     "name":  "~price 1 transmute",
+                                                     "x":  8,
+                                                     "y":  8
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "ê´42ì½#0258",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "ã\u0085ëì¼ë§ì¤í°ã\u0085",
+                                                       "language":  "ko_KR",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@ã\u0085ëì¼ë§ì¤í°ã\u0085 ìë\u0085íì¸ì, 1 transmute(ì¼)ë¡ ì¬ë ¤ëì Conquerors of Wraeclast ë¦¬ê·¸ì ë§¹ê³µ ë¶ì ê±´ë¬¼ ë ê±°ë ë°©í¨(ì)ë¥¼ êµ¬ë§¤íê³  ì¶ìµëë¤ (ë³´ê´í¨ í­ \"~price 1 transmute\", ìì¹: ì¼ìª½ 9, ìë¨ 9)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  4,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvT2ZmaGFuZC9TaGllbGRzL1Rvd2VyMDgiLCJ3IjoyLCJoIjo0LCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/3049a79ef7/Tower08.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "4cfbe81398dfd07d817c07bc2f37205d62fb2ec47e5b360a0e49291b2259d244",
+                                    "sockets":  [
+                                                    {
+                                                        "group":  0,
+                                                        "type":  "rune"
+                                                    }
+                                                ],
+                                    "name":  "Onslaught Wing",
+                                    "typeLine":  "Stone Tower Shield",
+                                    "baseType":  "Stone Tower Shield",
+                                    "rarity":  "Rare",
+                                    "ilvl":  54,
+                                    "identified":  true,
+                                    "properties":  [
+                                                       {
+                                                           "name":  "[TowerShield|Tower Shield]",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[Block] chance",
+                                                           "values":  [
+                                                                          [
+                                                                              "26%",
+                                                                              0
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  15
+                                                       },
+                                                       {
+                                                           "name":  "[Armour]",
+                                                           "values":  [
+                                                                          [
+                                                                              "134",
+                                                                              1
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  16
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "36",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         },
+                                                         {
+                                                             "name":  "[Strength|Str]",
+                                                             "values":  [
+                                                                            [
+                                                                                "52",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  63
+                                                         }
+                                                     ],
+                                    "grantedSkills":  [
+                                                          {
+                                                              "name":  "Grants Skill",
+                                                              "values":  [
+                                                                             [
+                                                                                 "Raise Shield",
+                                                                                 25
+                                                                             ]
+                                                                         ],
+                                                              "displayMode":  0,
+                                                              "icon":  "https://web.poecdn.com/gen/image/WzIxLDE0LHsiayI6IjJEQXJ0L1NraWxsSWNvbnMvQnJ1dGVTaGllbGRCbG9jayIsInJlYWxtIjoicG9lMiJ9XQ/117cb43abb/BruteShieldBlock.png"
+                                                          }
+                                                      ],
+                                    "explicitMods":  [
+                                                         {
+                                                             "description":  "13% increased [Armour|Armour]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_1062208444",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Beetle\u0027s",
+                                                                              "tier":  "P6",
+                                                                              "level":  10,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "6",
+                                                                                                     "max":  "13"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+24 to [Strength|Strength]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_4080418644",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of the Gorilla",
+                                                                              "tier":  "S4",
+                                                                              "level":  44,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "21",
+                                                                                                     "max":  "24"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+19% to [Resistances|Lightning Resistance]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_1671376347",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "of the Storm",
+                                                                              "tier":  "S6",
+                                                                              "level":  25,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "16",
+                                                                                                     "max":  "20"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         },
+                                                         {
+                                                             "description":  "+126 to [StunThreshold|Stun Threshold]",
+                                                             "domain":  "explicit",
+                                                             "hash":  "stat.explicit.stat_915769802",
+                                                             "mods":  [
+                                                                          {
+                                                                              "name":  "Beetle\u0027s",
+                                                                              "tier":  "P6",
+                                                                              "level":  10,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "8",
+                                                                                                     "max":  "13"
+                                                                                                 }
+                                                                                             ]
+                                                                          },
+                                                                          {
+                                                                              "name":  "of Granite Skin",
+                                                                              "tier":  "S5",
+                                                                              "level":  36,
+                                                                              "magnitudes":  [
+                                                                                                 {
+                                                                                                     "min":  "98",
+                                                                                                     "max":  "124"
+                                                                                                 }
+                                                                                             ]
+                                                                          }
+                                                                      ]
+                                                         }
+                                                     ],
+                                    "frameType":  2,
+                                    "frameTypeId":  "Rare",
+                                    "socketedItems":  [
+                                                          {
+                                                              "realm":  "poe2",
+                                                              "verified":  true,
+                                                              "w":  1,
+                                                              "h":  1,
+                                                              "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvQmxhbmtHZW0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/250ec3ed08/BlankGem.png",
+                                                              "support":  false,
+                                                              "league":  "Conquerors of Wraeclast",
+                                                              "name":  "",
+                                                              "typeLine":  "Raise Shield",
+                                                              "baseType":  "Raise Shield",
+                                                              "ilvl":  0,
+                                                              "identified":  true,
+                                                              "properties":  [
+                                                                                 {
+                                                                                     "name":  "[ActiveBlocking|Blocking], [Attack], [Melee], [AoESkill|AoE], [Physical], [Channelling]",
+                                                                                     "values":  [
+
+                                                                                                ],
+                                                                                     "displayMode":  0
+                                                                                 },
+                                                                                 {
+                                                                                     "name":  "Level",
+                                                                                     "values":  [
+                                                                                                    [
+                                                                                                        "1",
+                                                                                                        0
+                                                                                                    ]
+                                                                                                ],
+                                                                                     "displayMode":  0,
+                                                                                     "type":  5
+                                                                                 },
+                                                                                 {
+                                                                                     "name":  "Cost",
+                                                                                     "values":  [
+                                                                                                    [
+                                                                                                        "0 Mana, 0 Mana per second",
+                                                                                                        0
+                                                                                                    ]
+                                                                                                ],
+                                                                                     "displayMode":  0
+                                                                                 },
+                                                                                 {
+                                                                                     "name":  "Attack Time",
+                                                                                     "values":  [
+                                                                                                    [
+                                                                                                        "0.55s",
+                                                                                                        0
+                                                                                                    ]
+                                                                                                ],
+                                                                                     "displayMode":  0
+                                                                                 },
+                                                                                 {
+                                                                                     "name":  "[Critical|Critical Hit] Chance",
+                                                                                     "values":  [
+                                                                                                    [
+                                                                                                        "5.00%",
+                                                                                                        0
+                                                                                                    ]
+                                                                                                ],
+                                                                                     "displayMode":  0
+                                                                                 },
+                                                                                 {
+                                                                                     "name":  "Attack Damage",
+                                                                                     "values":  [
+                                                                                                    [
+                                                                                                        "80%",
+                                                                                                        0
+                                                                                                    ]
+                                                                                                ],
+                                                                                     "displayMode":  0
+                                                                                 }
+                                                                             ],
+                                                              "weaponRequirements":  [
+                                                                                         {
+                                                                                             "name":  "",
+                                                                                             "values":  [
+                                                                                                            [
+                                                                                                                "[ArmouredShield|Armoured Shield]",
+                                                                                                                0
+                                                                                                            ]
+                                                                                                        ],
+                                                                                             "displayMode":  0,
+                                                                                             "type":  96
+                                                                                         }
+                                                                                     ],
+                                                              "secDescrText":  "Raise your [Shield] to [Block] all incoming [Block|Blockable] hits. Release immediately after [Block|Blocking] when an enemy is close to perform a Shield Bash, damaging and [Stun|Stunning] enemies. While your [Shield] is raised you cannot be [LightStun|Light Stunned] by hits you [Block], but [Block|Blocking] too much damage may [HeavyStunPlayer|Heavy Stun] you. You cannot [Evasion|Evade] while your [Shield] is raised, but [Evasion] instead grants an equal chance to avoid this [HeavyStunPlayer|Heavy Stun] buildup.",
+                                                              "gemTabs":  [
+                                                                              {
+                                                                                  "name":  "Raise Shield",
+                                                                                  "pages":  [
+                                                                                                {
+                                                                                                    "stats":  [
+                                                                                                                  "Shield Bash causes 600% more [HeavyStun|Heavy Stun] buildup",
+                                                                                                                  "Shield Bash always [LightStun|Light Stuns]\nShield Bash [Daze|Dazes] if holding a Tower Shield",
+                                                                                                                  "Shield Bash can\u0027t be [Evasion|Evaded]",
+                                                                                                                  "Shield Bash deals 3 to 4 [Physical|Physical] Damage per 5 [Armour|Armour] on [Shield|Shield]"
+                                                                                                              ],
+                                                                                                    "skillName":  "Raise Shield"
+                                                                                                }
+                                                                                            ]
+                                                                              }
+                                                                          ],
+                                                              "gemSkill":  "https://web.poecdn.com/gen/image/WzIxLDE0LHsiayI6IjJEQXJ0L1NraWxsSWNvbnMvQnJ1dGVTaGllbGRCbG9jayIsInJlYWxtIjoicG9lMiJ9XQ/117cb43abb/BruteShieldBlock.png",
+                                                              "descrText":  "Skills can be managed in the Skills Panel.",
+                                                              "frameType":  4,
+                                                              "frameTypeId":  "Gem"
+                                                          }
+                                                      ],
+                                    "extended":  {
+                                                     "ar":  161,
+                                                     "ar_aug":  true,
+                                                     "hashes":  {
+                                                                    "explicit":  [
+                                                                                     [
+                                                                                         "explicit.stat_1062208444",
+                                                                                         [
+                                                                                             1
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_4080418644",
+                                                                                         [
+                                                                                             2
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_1671376347",
+                                                                                         [
+                                                                                             0
+                                                                                         ]
+                                                                                     ],
+                                                                                     [
+                                                                                         "explicit.stat_915769802",
+                                                                                         [
+                                                                                             1,
+                                                                                             3
+                                                                                         ]
+                                                                                     ]
+                                                                                 ]
+                                                                }
+                                                 }
+                                }
+                   },
+                   {
+                       "id":  "70e0b3f52d64896b456fc53fb2b65212ac779da535bd07583d4d02494aa07bd4",
+                       "listing":  {
+                                       "method":  "psapi",
+                                       "indexed":  "2026-12-19T05:53:08Z",
+                                       "stash":  {
+                                                     "name":  "11",
+                                                     "x":  22,
+                                                     "y":  2
+                                                 },
+                                       "price":  {
+                                                     "type":  "~price",
+                                                     "amount":  1,
+                                                     "currency":  "transmute"
+                                                 },
+                                       "account":  {
+                                                       "name":  "AxenRancer#0228",
+                                                       "online":  {
+                                                                      "league":  "Conquerors of Wraeclast"
+                                                                  },
+                                                       "lastCharacterName":  "ë§ìë¦¬ì¤ì ë³µë¦¬ê·¸",
+                                                       "language":  "ko_KR",
+                                                       "realm":  "poe2"
+                                                   },
+                                       "whisper":  "@ë§ìë¦¬ì¤ì ë³µë¦¬ê·¸ ìë\u0085íì¸ì, 1 transmute(ì¼)ë¡ ì¬ë ¤ëì Conquerors of Wraeclast ë¦¬ê·¸ì ë¶ì¡± ê°ë©´(ì)ë¥¼ êµ¬ë§¤íê³  ì¶ìµëë¤ (ë³´ê´í¨ í­ \"11\", ìì¹: ì¼ìª½ 23, ìë¨ 3)"
+                                   },
+                       "item":  {
+                                    "realm":  "poe2",
+                                    "verified":  true,
+                                    "w":  2,
+                                    "h":  2,
+                                    "icon":  "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL0Jhc2V0eXBlcy9IZWxtZXREZXhJbnQwNSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/a9d1297918/HelmetDexInt05.png",
+                                    "league":  "Conquerors of Wraeclast",
+                                    "id":  "70e0b3f52d64896b456fc53fb2b65212ac779da535bd07583d4d02494aa07bd4",
+                                    "sockets":  [
+                                                    {
+                                                        "group":  0,
+                                                        "type":  "rune"
+                                                    }
+                                                ],
+                                    "name":  "",
+                                    "typeLine":  "Tribal Mask",
+                                    "baseType":  "Tribal Mask",
+                                    "rarity":  "Normal",
+                                    "ilvl":  50,
+                                    "identified":  true,
+                                    "note":  "~price 1 transmute",
+                                    "properties":  [
+                                                       {
+                                                           "name":  "Helmet",
+                                                           "values":  [
+
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  109
+                                                       },
+                                                       {
+                                                           "name":  "[Evasion|Evasion Rating]",
+                                                           "values":  [
+                                                                          [
+                                                                              "87",
+                                                                              0
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  17
+                                                       },
+                                                       {
+                                                           "name":  "[EnergyShield|Energy Shield]",
+                                                           "values":  [
+                                                                          [
+                                                                              "30",
+                                                                              0
+                                                                          ]
+                                                                      ],
+                                                           "displayMode":  0,
+                                                           "type":  18
+                                                       }
+                                                   ],
+                                    "requirements":  [
+                                                         {
+                                                             "name":  "Level",
+                                                             "values":  [
+                                                                            [
+                                                                                "33",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  0,
+                                                             "type":  62
+                                                         },
+                                                         {
+                                                             "name":  "[Dexterity|Dex]",
+                                                             "values":  [
+                                                                            [
+                                                                                "27",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  64
+                                                         },
+                                                         {
+                                                             "name":  "[Intelligence|Int]",
+                                                             "values":  [
+                                                                            [
+                                                                                "27",
+                                                                                0
+                                                                            ]
+                                                                        ],
+                                                             "displayMode":  1,
+                                                             "type":  65
+                                                         }
+                                                     ],
+                                    "frameType":  0,
+                                    "frameTypeId":  "Normal",
+                                    "socketedItems":  [
+
+                                                      ],
+                                    "extended":  {
+                                                     "ev":  104,
+                                                     "ev_aug":  true,
+                                                     "es":  36,
+                                                     "es_aug":  true,
+                                                     "hashes":  {
+
+                                                                }
+                                                 }
+                                }
+                   }
+               ]
+}

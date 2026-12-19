@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "compiled": "2026-12-19",
+    "source": "PoE2 Wiki + in-game tooltips, generic/well-established mechanics only",
+    "warning": "PoE2 crafting currency behaviour and costs change between patches. This file intentionally avoids claiming exact mod-weight probabilities (GGG doesn't publish those) -- verify specifics in-game or on the wiki before spending currency on anything high value, and update this file when a patch changes a mechanic."
+  },
+  "affix_system": {
+    "max_prefixes": 3,
+    "max_suffixes": 3,
+    "max_total_explicit": 6,
+    "notes": "A rare item can hold up to 3 prefix and 3 suffix modifiers (6 total). 'Open slots' below means 6 minus the item's current explicit mod count, assuming no as-yet-unrevealed implicit restrictions."
+  },
+  "currencies": {
+    "Orb of Transmutation": {"effect": "Upgrades a Normal item to Magic with one random modifier.", "tier": "budget"},
+    "Orb of Augmentation": {"effect": "Adds a new random modifier to a Magic item with an open affix slot.", "tier": "budget"},
+    "Regal Orb": {"effect": "Upgrades a Magic item to Rare, adding one new random modifier.", "tier": "budget"},
+    "Exalted Orb": {"effect": "Adds a new random modifier to a Rare item with an open affix slot.", "tier": "balanced"},
+    "Chaos Orb": {"effect": "Removes a random modifier from a Rare item and adds a new random one (full reroll of one mod, not the whole item, in current PoE2 mechanics).", "tier": "balanced"},
+    "Divine Orb": {"effect": "Re-rolls the numeric values of an item's existing modifiers within their tier range. Does not change which mods are present.", "tier": "balanced"},
+    "Orb of Annulment": {"effect": "Removes a single random modifier from an item. Risk: you don't choose which one.", "tier": "high-risk"},
+    "Vaal Orb": {"effect": "Corrupts an item: unpredictable, often build-defining outcome (including turning it into a different item, adding an extra implicit, or doing nothing). Irreversible.", "tier": "high-risk"},
+    "Essence (any)": {"effect": "Guarantees a specific, chosen modifier when upgrading or rerolling, unlike plain currency. The exact mod guaranteed depends on the essence's type/tier.", "tier": "balanced"},
+    "Omen (any)": {"effect": "Consumed alongside the next currency use to bias or alter its behaviour (e.g. favouring prefixes, protecting a mod, or changing which slot is targeted). Exact effect depends on the specific omen -- check its tooltip before using.", "tier": "high-end"}
+  },
+  "strategy_templates": {
+    "budget": {
+      "label": "Budget Craft",
+      "description": "Minimum currency outlay: fill open slots with plain currency and stop as soon as the item is sellable, accepting mediocre mods."
+    },
+    "balanced": {
+      "label": "Balanced Craft",
+      "description": "Use an Essence to guarantee one build-relevant mod, then Exalted Orbs to fill remaining slots; Divine Orb only if the numeric rolls matter for the sale price."
+    },
+    "high_end": {
+      "label": "High-End Craft",
+      "description": "Essence + Omen combination to bias toward specific prefix/suffix mods, repeated (with Chaos Orb rerolls on a miss) until a near-perfect combination, then Divine Orb to maximise rolls. Highest cost and highest variance."
+    }
+  }
+}
