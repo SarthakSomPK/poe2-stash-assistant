@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+from app.config import RESOURCE_DIR
+
+DATA_DIR = RESOURCE_DIR / "app" / "data"
 
 
 @dataclass

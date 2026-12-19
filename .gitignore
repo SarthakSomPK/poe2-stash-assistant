@@ -5,3 +5,6 @@ __pycache__/
 .cache/
 *.sqlite3
 .env
+build/
+dist/
+*.spec
