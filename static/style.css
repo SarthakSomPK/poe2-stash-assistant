@@ -474,7 +474,6 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
   gap: 16px;
   align-items: start;
 }
-#strategy-container:empty { display: none; }
 .craft-side, .craft-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 .budget-tracker {
@@ -641,6 +640,11 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
 .outcome:hover .outcome-cta { color: var(--text); }
 
 .flow-done { margin-top: 12px; }
+.flow-mods { margin: 8px 0 12px; padding-left: 20px; font-size: var(--fs-sm); }
+.flow-mods .meta, .history-list .meta { font-size: var(--fs-xs); color: var(--text-muted); }
+.flow-unavailable { margin-top: 12px; font-size: var(--fs-sm); color: var(--text-muted); }
+.flow-unavailable summary { cursor: pointer; }
+.flow-unavailable ul { margin: 6px 0; padding-left: 20px; }
 
 /* ---------- Responsive + motion ---------- */
 

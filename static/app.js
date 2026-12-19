@@ -4,13 +4,17 @@ const state = {
   rates: { chaos_per_divine: null, chaos_per_exalted: null },
   currencyPref: "auto",
   craft: {
-    sessionId: null,
+    item: null, // workstation item state, as the engine worker reads it
+    baseName: null,
     character: null,
-    totalCostChaos: 0,
+    spentEx: 0, // priced steps, in exalted orbs from the engine's price sheet
+    unpriced: 0, // steps with no price on the sheet (not counted in spentEx)
+    history: [],
+    notes: [],
     currentLeague: null,
-    pendingSimulation: null, // { action, result } awaiting commit
+    engineInfo: null,
     mode: "guided",
-    targets: {}, // action name -> chosen target_mod_id, for "Target a specific mod"
+    targets: {}, // action id -> { modId, text }, for "Aim for a specific mod"
   },
 };
 
@@ -21,14 +25,6 @@ const el = (id) => document.getElementById(id);
 // so the global selector affects stash values, crafting costs and the
 // budget tracker consistently.
 // ---------------------------------------------------------------------
-
-function fmtCraftCost(chaosValue) {
-  // Crafting-specific: null here means poe.ninja doesn't track that
-  // currency at all (basics like Transmutation/Augmentation/Essence),
-  // not "price unknown" -- say so rather than reusing the stash tab's
-  // generic "? value" wording.
-  return chaosValue == null ? "untracked (low-value)" : fmtChaos(chaosValue);
-}
 
 function setRates(rates) {
   if (rates && rates.chaos_per_divine) state.rates.chaos_per_divine = rates.chaos_per_divine;
@@ -360,44 +356,6 @@ function openDetailModal(rec) {
   if (openBtn) openBtn.addEventListener("click", () => openItemInWorkstation(rec.item));
 }
 
-async function openItemInWorkstation(item) {
-  el("modal-root").innerHTML = "";
-  document.querySelector('.tab-btn[data-tab="craft-tab"]').click();
-  el("base-type-search").value = item.base_type || item.type_line;
-  el("craft-ilvl").value = item.ilvl;
-  el("craft-rarity").value = item.rarity === "Magic" ? "Magic" : "Rare";
-
-  try {
-    const resp = await fetch("/api/crafting/session/from-item", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item, character: state.craft.character }),
-    });
-    const data = await resp.json();
-    if (!resp.ok) {
-      alert(data.error || "Couldn't bring that item into the workstation -- starting from scratch instead.");
-      return;
-    }
-    state.craft.sessionId = data.session_id;
-    state.craft.state = data.state;
-    state.craft.availableActions = data.available_actions;
-    state.craft.history = [];
-    state.craft.targets = {};
-    flowOpen.clear();
-    state.craft.totalCostChaos = 0;
-    if (!state.rates.chaos_per_divine && state.craft.currentLeague) await loadRates(state.craft.currentLeague);
-    updateBudgetDisplay();
-    el("history-list").innerHTML = "";
-
-    const unmatched = data.match_report.filter((m) => !m.matched);
-    if (unmatched.length) {
-      el("history-list").innerHTML = `<div class="step">${unmatched.length} of ${data.match_report.length} existing mod(s) carried over as unmatched/custom (still occupy a slot, but won't block their own modifier group from re-rolling): ${unmatched.map((m) => escapeHtml(m.text)).join("; ")}</div>`;
-    }
-    await renderTree();
-  } catch (err) {
-    alert("Network error bringing the item into the workstation: " + err);
-  }
-}
-
 async function runScan(e) {
   e.preventDefault();
   clearError();
@@ -470,6 +428,36 @@ function updateAscendancyOptions(classes) {
     (info ? info.ascendancies.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("") : "");
 }
 
+// ---- Crafting engine: POE2_HTC in a Web Worker (static/engine/, built from engine/) ----
+// app.js is a classic script, so the ES-module client is loaded with a dynamic import.
+
+let enginePromise = null;
+function craftEngine() {
+  if (!enginePromise) {
+    enginePromise = import("/engine/client.js").then(async (m) => {
+      const client = m.createEngineClient();
+      state.craft.engineInfo = await client.init();
+      showEngineInfo();
+      return client;
+    });
+    enginePromise.catch(() => { enginePromise = null; });
+  }
+  return enginePromise;
+}
+
+function showEngineInfo() {
+  const i = state.craft.engineInfo;
+  if (!i) return;
+  el("engine-info").textContent = `Odds from POE2_HTC, patch ${i.patch}. Costs in exalted orbs from its price sheet`
+    + `${i.pricesUpdated ? ` dated ${i.pricesUpdated}` : ""}${i.pricesLeague ? ` (${i.pricesLeague})` : ""}`
+    + `${i.pricesEstimated ? "; the sheet marks its prices as estimates" : ""}.`;
+}
+
+const fmtEx = (n) => `${n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)} ex`;
+const costText = (cost) => (cost && cost.priced ? fmtEx(cost.amount) : "price unknown");
+const fmtPct = (p) => (p >= 0.1 ? `${(p * 100).toFixed(1)}%` : p >= 0.001 ? `${(p * 100).toFixed(2)}%` : p > 0 ? "<0.1%" : "0%");
+const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 let baseTypeSearchTimer = null;
 el("base-type-search").addEventListener("input", () => {
   clearTimeout(baseTypeSearchTimer);
@@ -477,9 +465,8 @@ el("base-type-search").addEventListener("input", () => {
     const q = el("base-type-search").value.trim();
     if (q.length < 2) return;
     try {
-      const resp = await fetch(`/api/base-types?q=${encodeURIComponent(q)}`);
-      const names = await resp.json();
-      el("base-type-list").innerHTML = names.map((n) => `<option value="${escapeHtml(n)}">`).join("");
+      const hits = await (await craftEngine()).searchBases(q);
+      el("base-type-list").innerHTML = hits.map((h) => `<option value="${escapeHtml(h.name)}">`).join("");
     } catch (e) { /* non-fatal */ }
   }, 250);
 });
@@ -496,197 +483,211 @@ document.querySelectorAll(".mode-toggle button").forEach((btn) => {
 el("start-session-btn").addEventListener("click", startCraftingSession);
 
 async function startCraftingSession() {
-  const baseType = el("base-type-search").value.trim();
-  const ilvl = parseInt(el("craft-ilvl").value, 10) || 1;
-  const rarity = el("craft-rarity").value;
   const className = el("char-class").value;
   const ascendancy = el("char-ascendancy").value;
+  state.craft.character = className ? { class_name: className, ascendancy: ascendancy || null } : null;
 
-  if (!baseType) { alert("Pick a base type first (start typing in the Base type field)."); return; }
+  let engine;
+  try { engine = await craftEngine(); } catch (err) { alert("The crafting engine didn't load: " + err.message); return; }
 
-  const character = className ? { class_name: className, ascendancy: ascendancy || null } : null;
-  state.craft.character = character;
+  const pasted = el("craft-paste").value.trim();
+  if (pasted) { loadParsed(await engine.parseItem(pasted)); return; }
 
+  const baseType = el("base-type-search").value.trim();
+  if (!baseType) { alert("Pick a base type first (start typing in the Base type field), or paste an item."); return; }
+  const hit = (await engine.searchBases(baseType, 500)).find((h) => h.name.toLowerCase() === baseType.toLowerCase());
+  if (!hit) { alert(`"${baseType}" isn't a base the crafting engine knows. Pick one from the list as you type.`); return; }
+  const item = {
+    baseId: hit.id, level: parseInt(el("craft-ilvl").value, 10) || 1,
+    rarity: el("craft-rarity").value.toLowerCase(), prefixes: [], suffixes: [],
+  };
+  const errors = await engine.validate(item);
+  if (errors.length) { alert(errors.join("\n")); return; }
+  resetCraft(item, hit.name, []);
+}
+
+async function openItemInWorkstation(item) {
+  el("modal-root").innerHTML = "";
+  document.querySelector('.tab-btn[data-tab="craft-tab"]').click();
+  el("base-type-search").value = item.base_type || item.type_line;
+  el("craft-ilvl").value = item.ilvl;
   try {
-    const resp = await fetch("/api/crafting/session", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ base_type: baseType, ilvl, rarity, prefixes: [], suffixes: [], character }),
-    });
-    const data = await resp.json();
-    if (!resp.ok) { alert(data.error || "Couldn't start a crafting session."); return; }
-    state.craft.sessionId = data.session_id;
-    state.craft.totalCostChaos = 0;
-    state.craft.state = data.state;
-    state.craft.availableActions = data.available_actions;
-    state.craft.history = [];
-    state.craft.targets = {};
-    flowOpen.clear();
-    if (!state.rates.chaos_per_divine && state.craft.currentLeague) await loadRates(state.craft.currentLeague);
-    updateBudgetDisplay();
-    el("history-list").innerHTML = "";
-    await renderTree();
+    loadParsed(await (await craftEngine()).parseItem(item));
   } catch (err) {
-    alert("Network error starting session: " + err);
+    alert("Couldn't bring that item into the workstation: " + err.message);
   }
 }
 
+function loadParsed(res) {
+  if (!res.state) {
+    alert([...res.problems, ...res.notes].join("\n") || "Couldn't read that item.");
+    return;
+  }
+  const notes = [
+    ...res.problems, ...res.notes,
+    ...res.unmatched.map((u) => `Not matched: "${u.text}". ${u.reason}${u.candidates && u.candidates.length ? ` It could be: ${u.candidates.join("; ")}.` : ""}`),
+  ];
+  resetCraft(res.state, res.baseName, notes);
+}
+
+function resetCraft(item, baseName, notes) {
+  Object.assign(state.craft, { item, baseName, notes, history: [], spentEx: 0, unpriced: 0, targets: {} });
+  flowOpen.clear();
+  flowAll.clear();
+  updateBudgetDisplay();
+  renderHistory();
+  renderTree();
+}
+
 function updateBudgetDisplay() {
-  el("budget-amount").textContent = fmtChaos(state.craft.totalCostChaos);
+  const c = state.craft;
+  el("budget-amount").textContent = fmtEx(c.spentEx) + (c.unpriced ? ` + ${c.unpriced} unpriced` : "");
 }
 
-async function fetchStrategies() {
-  if (!state.craft.sessionId) return [];
-  const league = state.craft.currentLeague || "";
-  const resp = await fetch(`/api/crafting/session/${state.craft.sessionId}/strategies?league=${encodeURIComponent(league)}`);
-  if (!resp.ok) return [];
-  return resp.json();
-}
-
-function renderStrategies(strategies) {
-  const container = el("strategy-container");
-  if (!strategies.length) { container.innerHTML = ""; return; }
-  container.innerHTML = `
-    <div class="card">
-      <h2 class="card-title">Ways to finish this item</h2>
-      <div class="strategy-row">
-        ${strategies.map((s) => `
-          <div class="strategy-card">
-            <div class="strategy-card-head">
-              <h4>${escapeHtml(s.name)}</h4>
-              <span class="badge risk-${escapeHtml(s.risk_level)}">${escapeHtml(s.risk_level)} risk</span>
-            </div>
-            <div class="cost-line">Expected ${fmtChaos(s.expected_cost_chaos)}</div>
-            ${s.worst_case_cost_chaos !== s.expected_cost_chaos ? `<div class="meta">Worst case ${fmtChaos(s.worst_case_cost_chaos)}</div>` : ""}
-            <ol>${s.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
-            ${s.notes.map((n) => `<div class="meta">${escapeHtml(n)}</div>`).join("")}
-          </div>
-        `).join("")}
-      </div>
-    </div>
-  `;
-}
-
-function stateTags(s) {
-  const modCount = s.prefixes.length + s.suffixes.length;
+function stateTags(v) {
+  const n = v.prefixes.length + v.suffixes.length;
   return [
-    s.rarity,
-    `Item level ${s.ilvl}`,
-    `${modCount} ${modCount === 1 ? "mod" : "mods"}`,
-    `${s.open_prefix_slots} prefix ${s.open_prefix_slots === 1 ? "slot" : "slots"} open`,
-    `${s.open_suffix_slots} suffix ${s.open_suffix_slots === 1 ? "slot" : "slots"} open`,
+    capitalise(v.rarity),
+    `Item level ${v.level}`,
+    `${n} ${n === 1 ? "mod" : "mods"}`,
+    `${v.openPrefixes} prefix ${v.openPrefixes === 1 ? "slot" : "slots"} open`,
+    `${v.openSuffixes} suffix ${v.openSuffixes === 1 ? "slot" : "slots"} open`,
+    ...(v.corrupted ? ["Corrupted"] : []),
   ].map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("");
 }
 
 // ---- Next-step flow: current item -> each action -> its outcomes ----
 
-// Which action rows the player has opened or closed (action name -> bool).
-// Rows not in the map fall back to "recommended row open, others closed".
-const flowOpen = new Map();
+const flowOpen = new Map(); // action id -> open?
+const flowAll = new Set(); // action ids showing every outcome in guided mode
+let flowResults = new Map(); // action id -> { row, res } from the last render
+const GUIDED_OUTCOMES = 12;
 
-function branchClass(label) {
-  const l = label.toLowerCase();
-  if (l.includes("ideal") || l.includes("guaranteed")) return "outcome-ideal";
-  if (l.includes("acceptable")) return "outcome-acceptable";
-  if (l.includes("filler") || l.includes("eligible")) return "outcome-filler";
-  if (l.includes("impossible")) return "outcome-impossible";
-  if (l.startsWith("removes")) return "outcome-removed";
+const tierRange = (o) => {
+  if (!o.tiers || !o.tiers.length) return "";
+  const best = o.tiers[0].display;
+  const worst = o.tiers[o.tiers.length - 1].display;
+  return best === worst ? `Tier ${best}` : `Tiers ${best} to ${worst}`;
+};
+
+function outcomeDesc(o, advanced) {
+  if (!o.tiers || !o.tiers.length) return "";
+  if (!advanced) return tierRange(o);
+  return o.tiers.map((t) => `T${t.display} ${t.values}${t.probability != null && o.kind === "exclusive" ? ` ${fmtPct(t.probability)}` : ""}`).join(" · ");
+}
+
+function outcomeClass(o, targeted) {
+  if (targeted) return "outcome-ideal";
+  if (o.remove && !o.add) return "outcome-removed";
   return "outcome-other";
 }
 
-const fmtPct = (p) => `${(p * 100).toFixed(1)}%`;
-
 async function renderTree() {
   const canvas = el("tree-canvas");
-  if (!state.craft.sessionId) {
+  const item = state.craft.item;
+  if (!item) {
     canvas.innerHTML = '<div class="empty-state"><p class="empty-title">No crafting session yet</p><p>Choose a base type and press Start crafting to see your options and their odds.</p></div>';
     return;
   }
-
   canvas.innerHTML = '<div class="empty-state" role="status"><div class="spinner"></div><p>Working out the odds</p></div>';
 
-  const strategies = await fetchStrategies();
-  renderStrategies(strategies);
+  let view; let rows; let results;
+  try {
+    const engine = await craftEngine();
+    [view, rows] = await Promise.all([engine.describe(item), engine.actions(item)]);
+    results = await Promise.all(rows.map((r) => {
+      if (!r.available) return null;
+      const t = state.craft.targets[r.id];
+      return engine.outcomes(item, r.id, t ? [t.modId] : undefined);
+    }));
+  } catch (err) {
+    canvas.innerHTML = `<div class="empty-state"><p class="empty-title">The crafting engine failed</p><p>${escapeHtml(err.message)}</p></div>`;
+    return;
+  }
+  flowResults = new Map(rows.map((r, i) => [r.id, { row: r, res: results[i] }]));
+  const advanced = state.craft.mode === "advanced";
 
-  const s = state.craft.state;
-  const actions = state.craft.availableActions;
-
+  const modLine = (m, side) => `<li>${escapeHtml(m.text)} <span class="meta">${side}, tier ${m.tier}${m.fractured ? ", fractured" : ""}${m.desecrated ? ", desecrated" : ""}</span></li>`;
   const currentHtml = `
     <div class="flow-current">
       <div>
         <div class="flow-here">You are here</div>
-        <div class="flow-current-name">${escapeHtml(s.base_type)}</div>
+        <div class="flow-current-name">${escapeHtml(state.craft.baseName || view.baseGroup)}</div>
       </div>
-      <div class="tags">${stateTags(s)}</div>
-    </div>`;
+      <div class="tags">${stateTags(view)}</div>
+    </div>
+    ${view.prefixes.length + view.suffixes.length ? `<ul class="flow-mods">${view.prefixes.map((m) => modLine(m, "prefix")).join("")}${view.suffixes.map((m) => modLine(m, "suffix")).join("")}</ul>` : ""}`;
 
-  if (!actions.length) {
-    canvas.innerHTML = currentHtml + `
-      <div class="verdict green flow-done">
-        <div class="verdict-title">Craft finished</div>
-        <div class="what-why">No more currency can change this item: it's corrupted or every slot is full.</div>
-      </div>`;
-    return;
-  }
+  const available = rows.filter((r) => r.available);
+  const unavailable = rows.filter((r) => !r.available);
 
-  // Fetch a preview simulation for each action, in parallel. If the player
-  // picked a specific target mod for an action, simulate against that
-  // target (exact pool odds for that one mod); otherwise show the general
-  // Acceptable/Filler split.
-  const league = state.craft.currentLeague || "";
-  const simResults = await Promise.all(actions.map((action) =>
-    fetch(`/api/crafting/session/${state.craft.sessionId}/simulate`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, league, target_mod_id: state.craft.targets[action] || null }),
-    }).then((r) => r.json()).catch(() => null)
-  ));
+  const rowHtml = (r) => {
+    const { res } = flowResults.get(r.id);
+    const target = state.craft.targets[r.id];
+    const isOpen = flowOpen.get(r.id) === true;
+    const bodyId = `flow-body-${r.id}`;
+    const canTarget = r.kind === "add" || r.kind === "chaos" || r.kind === "alchemy";
+    const exclusive = res.available && res.kind === "exclusive";
 
-  const recommendedIdx = 0; // first available action is the cheapest/simplest -- the one we highlight
-
-  const rowsHtml = actions.map((action, i) => {
-    const isRecommended = i === recommendedIdx;
-    const isOpen = flowOpen.has(action) ? flowOpen.get(action) : isRecommended;
-    const result = simResults[i];
-    const branches = (result && result.branches) || [];
-    const cost = result ? fmtCraftCost(result.currency_cost_chaos) : "unknown";
-    const targetId = state.craft.targets[action];
-    const bodyId = `flow-body-${i}`;
-
-    const oddsHtml = branches.length
-      ? `<div class="odds" role="img" aria-label="${escapeHtml(branches.map((b) => `${b.label} ${fmtPct(b.probability)}`).join(", "))}">
-          ${branches.filter((b) => b.probability > 0).map((b) => `
-            <span class="odds-seg ${branchClass(b.label)}" style="flex-grow:${b.probability}" title="${escapeHtml(b.label)}: ${fmtPct(b.probability)}"></span>
-          `).join("")}
+    const oddsHtml = exclusive
+      ? `<div class="odds" role="img" aria-label="${escapeHtml(res.outcomes.slice(0, 20).map((o) => `${o.label} ${fmtPct(o.probability)}`).join(", "))}">
+          ${res.outcomes.map((o) => `<span class="odds-seg ${outcomeClass(o, !!target)}" style="flex-grow:${o.probability}" title="${escapeHtml(o.label)}: ${fmtPct(o.probability)}"></span>`).join("")}
+          ${target && res.total < 1 ? `<span class="odds-seg outcome-filler" style="flex-grow:${1 - res.total}" title="Something else: ${fmtPct(1 - res.total)}"></span>` : ""}
         </div>`
-      : `<div class="odds-missing">Couldn't load the odds for this action.</div>`;
+      : res.available ? "" : `<div class="odds-missing">${escapeHtml(res.reason)}</div>`;
 
-    const outcomesHtml = branches.map((b) => `
-      <button type="button" class="outcome ${branchClass(b.label)}" data-commit-action="${escapeHtml(action)}" data-commit-label="${escapeHtml(b.label)}" data-cost="${result.currency_cost_chaos ?? 0}">
-        <span class="outcome-pct">${fmtPct(b.probability)}</span>
-        <span class="outcome-label">${escapeHtml(b.label)}</span>
-        <span class="outcome-desc">${escapeHtml(b.description)}</span>
-        <span class="outcome-cta">I got this</span>
-      </button>
-    `).join("");
+    const shown = advanced || flowAll.has(r.id) ? res.outcomes : res.outcomes.slice(0, GUIDED_OUTCOMES);
+    const outcomesHtml = shown.map((o, i) => {
+      const clickable = !!(o.add || o.remove);
+      const pct = o.kind === "choice" ? "Your pick" : fmtPct(o.probability);
+      const inner = `
+        <span class="outcome-pct">${pct}</span>
+        <span class="outcome-label">${escapeHtml(o.label)}</span>
+        <span class="outcome-desc">${escapeHtml(outcomeDesc(o, advanced))}${o.kind === "marginal" ? " (chance it's among the 4)" : ""}</span>
+        ${clickable ? '<span class="outcome-cta">I got this</span>' : ""}`;
+      return clickable
+        ? `<button type="button" class="outcome ${outcomeClass(o, !!target)}" data-outcome-action="${escapeHtml(r.id)}" data-outcome-idx="${i}">${inner}</button>`
+        : `<div class="outcome ${outcomeClass(o, !!target)}">${inner}</div>`;
+    }).join("");
+    const more = res.available && shown.length < res.outcomes.length
+      ? `<button type="button" class="btn btn--small" data-show-all="${escapeHtml(r.id)}">Show all ${res.outcomes.length} outcomes</button>` : "";
+
+    const headline = target && res.available && res.kind === "exclusive"
+      ? `Chance of ${escapeHtml(target.text)}: <b>${fmtPct(res.total)}</b>.`
+      : target ? `Aiming for ${escapeHtml(target.text)}.` : (res.note ? escapeHtml(res.note) : "Every outcome, with the engine's odds.");
 
     return `
-      <section class="flow-action${isRecommended ? " is-recommended" : ""}${isOpen ? " is-open" : ""}" data-action="${escapeHtml(action)}">
+      <section class="flow-action${isOpen ? " is-open" : ""}" data-action="${escapeHtml(r.id)}">
         <button type="button" class="flow-head" aria-expanded="${isOpen}" aria-controls="${bodyId}">
-          <span class="flow-name">${escapeHtml(action)}${isRecommended ? '<span class="badge gold">Recommended</span>' : ""}</span>
-          <span class="flow-cost">Costs <b>${escapeHtml(cost)}</b></span>
+          <span class="flow-name">${escapeHtml(r.label)}</span>
+          <span class="flow-cost">Costs <b>${escapeHtml(costText(r.cost))}</b></span>
           <span class="chevron" aria-hidden="true"></span>
         </button>
         ${oddsHtml}
         <div class="flow-body" id="${bodyId}">
           <div class="flow-target">
-            <span>${targetId ? "Odds shown for the mod you're aiming for." : "Odds shown by outcome type."}</span>
-            <button type="button" class="btn btn--small" data-target-action="${escapeHtml(action)}">${targetId ? "Change target mod" : "Aim for a specific mod"}</button>
+            <span>${headline}</span>
+            ${canTarget ? `<button type="button" class="btn btn--small" data-target-action="${escapeHtml(r.id)}">${target ? "Change target mod" : "Aim for a specific mod"}</button>` : ""}
           </div>
           <div class="outcomes">${outcomesHtml}</div>
+          ${more}
         </div>
       </section>`;
-  }).join("");
+  };
 
-  canvas.innerHTML = currentHtml + `<div class="flow-actions">${rowsHtml}</div>`;
+  const unavailableHtml = unavailable.length ? `
+    <details class="flow-unavailable"${advanced ? " open" : ""}>
+      <summary>${unavailable.length} ${unavailable.length === 1 ? "action isn't" : "actions aren't"} available on this item</summary>
+      <ul>${unavailable.map((r) => `<li><b>${escapeHtml(r.label)}</b>: ${escapeHtml(r.reason)}</li>`).join("")}</ul>
+    </details>` : "";
+
+  const doneHtml = available.length ? "" : `
+    <div class="verdict green flow-done">
+      <div class="verdict-title">Nothing more to do here</div>
+      <div class="what-why">No supported currency can change this item now. The reasons are listed below.</div>
+    </div>`;
+
+  canvas.innerHTML = currentHtml + doneHtml + `<div class="flow-actions">${available.map(rowHtml).join("")}</div>` + unavailableHtml;
 
   canvas.querySelectorAll(".flow-head").forEach((head) => {
     head.addEventListener("click", () => {
@@ -697,124 +698,118 @@ async function renderTree() {
       flowOpen.set(row.dataset.action, open);
     });
   });
-
-  canvas.querySelectorAll("button[data-commit-action]").forEach((btn) => {
-    btn.addEventListener("click", () => promptCommit(btn.dataset.commitAction, btn.dataset.commitLabel, parseFloat(btn.dataset.cost)));
+  canvas.querySelectorAll("button[data-outcome-action]").forEach((btn) => {
+    btn.addEventListener("click", () => recordOutcome(btn.dataset.outcomeAction, parseInt(btn.dataset.outcomeIdx, 10)));
   });
   canvas.querySelectorAll("button[data-target-action]").forEach((btn) => {
     btn.addEventListener("click", () => openTargetPickerModal(btn.dataset.targetAction));
   });
+  canvas.querySelectorAll("button[data-show-all]").forEach((btn) => {
+    btn.addEventListener("click", () => { flowAll.add(btn.dataset.showAll); renderTree(); });
+  });
 }
 
-async function openTargetPickerModal(action) {
-  let pool = { prefixes: [], suffixes: [] };
+async function openTargetPickerModal(actionId) {
+  const { row } = flowResults.get(actionId);
+  let mods = [];
   try {
-    const resp = await fetch(`/api/crafting/session/${state.craft.sessionId}/eligible-mods`);
-    pool = await resp.json();
-  } catch (e) { /* non-fatal -- picker just shows no options */ }
-  const all = [...pool.prefixes, ...pool.suffixes];
+    const res = await (await craftEngine()).eligibleMods(state.craft.item, row.kind === "add" ? { action: actionId } : {});
+    mods = res.mods.filter((m) => !m.blocked);
+  } catch (e) { /* the picker just shows no options */ }
 
-  openModal(`<h2 id="modal-title">Aim for a specific mod with ${escapeHtml(action)}</h2>`, `
-      <p class="what-why">Pick the mod you want. The odds will show your real chance of hitting it from the ${all.length} ${all.length === 1 ? "mod" : "mods"} that can roll right now, instead of the general outcome types.</p>
+  openModal(`<h2 id="modal-title">Aim for a specific mod with ${escapeHtml(row.label)}</h2>`, `
+      <p class="what-why">Pick the mod you want. The odds will show your chance of hitting it, out of the ${mods.length} ${mods.length === 1 ? "mod" : "mods"} this base can roll.</p>
       <div class="field">
         <label for="target-input">Mod</label>
         <input class="input" type="text" id="target-input" list="target-list" placeholder="For example: to maximum Life">
-        <datalist id="target-list">${all.map((m) => `<option value="${escapeHtml(m.text)}">`).join("")}</datalist>
+        <datalist id="target-list">${mods.map((m) => `<option value="${escapeHtml(m.text)}">`).join("")}</datalist>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn--primary" id="target-confirm">Aim for this mod</button>
         <button type="button" class="btn" id="target-clear">Clear target</button>
       </div>
     `);
-  const close = closeModal;
-  el("target-clear").addEventListener("click", async () => { delete state.craft.targets[action]; close(); await renderTree(); });
-  el("target-confirm").addEventListener("click", async () => {
+  el("target-clear").addEventListener("click", () => { delete state.craft.targets[actionId]; closeModal(); renderTree(); });
+  el("target-confirm").addEventListener("click", () => {
     const text = el("target-input").value.trim().toLowerCase();
-    // Substring match (not exact-equals): real mod text has baked-in
-    // numeric-range placeholders like "+(16-27) to maximum Life", so
-    // typing the stat name alone should still find it.
-    const match = all.find((m) => m.text.toLowerCase().includes(text));
-    close();
-    if (match) {
-      state.craft.targets[action] = match.id;
-      await renderTree();
-    } else {
-      alert("Couldn't find a mod matching that text in the current eligible pool -- pick one from the list.");
-    }
+    const match = mods.find((m) => m.text.toLowerCase() === text) || (text && mods.find((m) => m.text.toLowerCase().includes(text)));
+    closeModal();
+    if (!match) { alert("Couldn't find a mod matching that text. Pick one from the list."); return; }
+    state.craft.targets[actionId] = { modId: match.id, text: match.text };
+    flowOpen.set(actionId, true);
+    renderTree();
   });
 }
 
-async function promptCommit(action, branchLabel, costChaos) {
-  // Removal and Divine outcomes need no "what mod did you get" input --
-  // go straight to committing. Everything else that adds a mod asks the
-  // player which specific mod landed, via an in-page picker (never a
-  // blocking native prompt(), which some embedding contexts disallow).
-  if (branchLabel.toLowerCase().startsWith("removes:")) {
-    const resultingText = branchLabel.slice("removes:".length).trim();
-    const s = state.craft.state;
-    const match = [...s.prefixes, ...s.suffixes].find((m) => m.text === resultingText);
-    return sendCommit(action, match ? `remove:${match.mod_id}` : null, resultingText, costChaos);
-  }
-  if (action === "Divine Orb") {
-    return sendCommit(action, null, null, costChaos);
-  }
-  await openMatchPickerModal(action, branchLabel, costChaos);
-}
+const tierOption = (t, withPct) => `T${t.display} ${t.tierName}${t.values ? `: ${t.values}` : ""}${withPct && t.probability != null ? ` (${fmtPct(t.probability)})` : ""}`;
 
-async function openMatchPickerModal(action, branchLabel, costChaos) {
-  let pool = { prefixes: [], suffixes: [] };
-  try {
-    const resp = await fetch(`/api/crafting/session/${state.craft.sessionId}/eligible-mods`);
-    pool = await resp.json();
-  } catch (e) { /* fall back to free-text only */ }
-  const all = [...pool.prefixes, ...pool.suffixes];
+function recordOutcome(actionId, idx) {
+  const { row, res } = flowResults.get(actionId);
+  const o = res.outcomes[idx];
+  if (res.kind === "marginal") { openAlchemyModal(row, res, o); return; }
+  if (!o.add) { applyStep(row, { remove: o.remove.modId }); return; }
+  const chosen = (t) => ({ add: { modId: o.add.modId, tierName: t.tierName }, ...(o.remove ? { remove: o.remove.modId } : {}) });
+  if (o.tiers.length === 1) { applyStep(row, chosen(o.tiers[0])); return; }
 
-  openModal(`<h2 id="modal-title">Which mod did you get?</h2>`, `
-      <p class="what-why">You used <b>${escapeHtml(action)}</b> and got <b>${escapeHtml(branchLabel)}</b>. Pick the exact mod so the next odds start from your real item, or skip to record only the outcome type.</p>
+  openModal(`<h2 id="modal-title">Which tier did you get?</h2>`, `
+      <p class="what-why">You used <b>${escapeHtml(row.label)}</b> and got <b>${escapeHtml(o.label)}</b>. Pick the tier on the item (Ctrl+Alt+C in game shows it).</p>
       <div class="field">
-        <label for="match-input">Mod (type to search what can roll)</label>
-        <input class="input" type="text" id="match-input" list="match-list" placeholder="For example: to maximum Life">
-        <datalist id="match-list">${all.map((m) => `<option value="${escapeHtml(m.text)}">`).join("")}</datalist>
+        <label for="tier-select">Tier</label>
+        <select class="input" id="tier-select">${o.tiers.map((t, i) => `<option value="${i}">${escapeHtml(tierOption(t, o.kind === "exclusive"))}</option>`).join("")}</select>
       </div>
-      <div class="modal-actions">
-        <button type="button" class="btn btn--primary" id="match-confirm">Record this mod</button>
-        <button type="button" class="btn" id="match-skip">Skip, record outcome only</button>
-      </div>
+      <div class="modal-actions"><button type="button" class="btn btn--primary" id="tier-confirm">Record this</button></div>
     `);
-  const close = closeModal;
-  el("match-skip").addEventListener("click", () => { close(); sendCommit(action, null, null, costChaos); });
-  el("match-confirm").addEventListener("click", () => {
-    const text = el("match-input").value.trim();
-    close();
-    if (!text) { sendCommit(action, null, null, costChaos); return; }
-    const match = all.find((m) => m.text.toLowerCase().includes(text.toLowerCase()));
-    sendCommit(action, match ? match.id : null, match ? match.text : text, costChaos);
+  el("tier-confirm").addEventListener("click", () => {
+    const t = o.tiers[parseInt(el("tier-select").value, 10)];
+    closeModal();
+    applyStep(row, chosen(t));
   });
 }
 
-async function sendCommit(action, resultingModId, resultingText, costChaos) {
-  try {
-    const resp = await fetch(`/api/crafting/session/${state.craft.sessionId}/commit`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, resulting_mod_id: resultingModId, resulting_text: resultingText, cost_chaos: costChaos }),
+function openAlchemyModal(row, res, first) {
+  const options = res.outcomes.filter((o) => o.add).flatMap((o) => o.tiers.map((t) => ({
+    value: `${o.add.modId}|${t.tierName}`, label: `${o.add.text}, ${tierOption(t, false)}`, modId: o.add.modId,
+  })));
+  const select = (i) => `
+      <div class="field">
+        <label for="alch-${i}">Modifier ${i + 1}</label>
+        <select class="input" id="alch-${i}"><option value="">Choose</option>${options.map((op) => `<option value="${escapeHtml(op.value)}"${i === 0 && op.modId === first.add.modId && op === options.find((x) => x.modId === first.add.modId) ? " selected" : ""}>${escapeHtml(op.label)}</option>`).join("")}</select>
+      </div>`;
+  openModal(`<h2 id="modal-title">Which 4 modifiers did you get?</h2>`, `
+      <p class="what-why">An Orb of Alchemy adds 4 modifiers. Record all 4 with their tiers so the next odds start from your real item.</p>
+      ${[0, 1, 2, 3].map(select).join("")}
+      <div class="modal-actions"><button type="button" class="btn btn--primary" id="alch-confirm">Record these</button></div>
+    `);
+  el("alch-confirm").addEventListener("click", () => {
+    const adds = [0, 1, 2, 3].map((i) => el(`alch-${i}`).value).filter(Boolean).map((v) => {
+      const [modId, tierName] = v.split("|");
+      return { modId, tierName };
     });
-    const data = await resp.json();
-    if (!resp.ok) { alert(data.error || "Couldn't commit that step."); return; }
-    state.craft.state = data.state;
-    state.craft.availableActions = data.available_actions;
-    state.craft.history = data.history;
-    state.craft.totalCostChaos += costChaos;
-    updateBudgetDisplay();
-    renderHistory();
-    await renderTree();
-  } catch (err) {
-    alert("Network error committing step: " + err);
-  }
+    closeModal();
+    applyStep(row, { adds });
+  });
+}
+
+async function applyStep(row, chosen) {
+  let res;
+  try {
+    res = await (await craftEngine()).apply(state.craft.item, row.id, chosen);
+  } catch (err) { alert("The crafting engine failed: " + err.message); return; }
+  if (!res.ok) { alert(res.error); return; }
+  const c = state.craft;
+  c.item = res.state;
+  if (res.cost.priced) c.spentEx += res.cost.amount; else c.unpriced += 1;
+  c.history.push({ label: row.label, summary: res.summary, cost: res.cost, probability: res.probability });
+  updateBudgetDisplay();
+  renderHistory();
+  renderTree();
 }
 
 function renderHistory() {
-  el("history-list").innerHTML = state.craft.history.map((h) => `
-    <div class="step"><b>${escapeHtml(h.action)}</b>: ${escapeHtml(h.result_label)} &mdash; ${fmtChaos(h.cost_chaos)}</div>
+  const c = state.craft;
+  el("history-list").innerHTML = (c.notes || []).map((n) => `<div class="step">${escapeHtml(n)}</div>`).join("")
+    + (c.history || []).map((h) => `
+    <div class="step"><b>${escapeHtml(h.label)}</b>: ${escapeHtml(h.summary)} &mdash; ${escapeHtml(costText(h.cost))} <span class="meta">(${fmtPct(h.probability)} chance)</span></div>
   `).join("");
 }
 
