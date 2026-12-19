@@ -1,0 +1,22 @@
+name: Build executables
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m pytest -q
+      - run: python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: poe2-stash-assistant-${{ matrix.os }}
+          path: dist/*

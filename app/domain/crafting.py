@@ -15,10 +15,12 @@ fake-precise float.
 import json
 from pathlib import Path
 
+from app.config import RESOURCE_DIR
+
 from app.clients.ninja_client import PriceIndex
 from app.domain.models import CraftingPlan, CraftingStrategy, Item
 
-_REFERENCE_PATH = Path(__file__).resolve().parent.parent / "data" / "crafting_reference.json"
+_REFERENCE_PATH = RESOURCE_DIR / "app" / "data" / "crafting_reference.json"
 _REFERENCE = json.loads(_REFERENCE_PATH.read_text(encoding="utf-8"))
 
 MAX_TOTAL_EXPLICIT = _REFERENCE["affix_system"]["max_total_explicit"]

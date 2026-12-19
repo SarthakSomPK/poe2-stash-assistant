@@ -4,6 +4,8 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 
+from app.config import RESOURCE_DIR
+
 from app import crafting_session
 from app.clients.ninja_client import NinjaClient
 from app.clients.trade_client import TradeApiError, TradeClient
@@ -14,7 +16,7 @@ from app.scanner import run_scan
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+STATIC_DIR = RESOURCE_DIR / "static"
 
 app = Flask(__name__, static_folder=None)
 

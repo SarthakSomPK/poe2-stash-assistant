@@ -2,9 +2,34 @@
 import os
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-CACHE_DIR = ROOT_DIR / ".cache"
-CACHE_DIR.mkdir(exist_ok=True)
+import sys
+
+FROZEN = getattr(sys, "frozen", False)
+
+# RESOURCE_DIR holds read-only bundled files (static/, app/data/). In a
+# PyInstaller build these are unpacked under sys._MEIPASS.
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+ROOT_DIR = RESOURCE_DIR
+
+
+def _user_data_dir() -> Path:
+    """Per-user writable directory, correct for Windows, macOS and Linux."""
+    override = os.environ.get("POE2_ASSISTANT_DATA_DIR")
+    if override:
+        return Path(override)
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    return base / "poe2-stash-assistant"
+
+
+# From source, keep the cache in the repo (.cache/) as before; when frozen
+# the install dir may be read-only, so use the per-user data dir.
+CACHE_DIR = _user_data_dir() if FROZEN else ROOT_DIR / ".cache"
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 CACHE_DB_PATH = CACHE_DIR / "cache.sqlite3"
 

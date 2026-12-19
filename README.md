@@ -9,9 +9,28 @@ available data sources (see "What's real vs. out of scope" below).
 
 ## Running it
 
-```powershell
-cd "$env:USERPROFILE\Documents\poe2-stash-assistant"
-.\.venv\Scripts\python.exe run.py
+**Standalone executable (no Python needed):** download the build for your OS
+from the "Build executables" GitHub Action (artifacts, or tag a `v*` release)
+and run `poe2-stash-assistant` (`.exe` on Windows). It starts the server and
+opens your browser. Cache is stored in your per-user data dir
+(`%LOCALAPPDATA%`, `~/Library/Application Support`, or `~/.local/share`).
+On macOS/Linux you may need `chmod +x` first.
+
+**From source (Windows, macOS, Linux):**
+
+```bash
+python -m venv .venv
+. .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python run.py                 # options: --port 5151 --no-browser --debug
+```
+
+**Build the executable yourself** (PyInstaller can't cross-compile, so run
+on each target OS):
+
+```bash
+pip install pyinstaller
+python build.py               # -> dist/poe2-stash-assistant
 ```
 
 Then open http://127.0.0.1:5151 in a browser, enter your account name (as
@@ -21,8 +40,8 @@ terminal).
 
 Run the tests:
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -v
+```bash
+python -m pytest -v
 ```
 
 ## Before you scan: mark stash tabs Public
