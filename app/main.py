@@ -7,6 +7,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from app.config import RESOURCE_DIR
 
 from app import crafting_session
+from app.builds.routes import bp as builds_bp
 from app.clients.ninja_client import NinjaClient
 from app.clients.trade_client import TradeApiError, TradeClient
 from app.domain.character import CLASSES, CharacterProfile, compare_items, parse_clipboard_item
@@ -19,6 +20,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 STATIC_DIR = RESOURCE_DIR / "static"
 
 app = Flask(__name__, static_folder=None)
+app.register_blueprint(builds_bp)
 
 
 @app.route("/")
