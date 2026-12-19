@@ -5,11 +5,14 @@ It uses or plans to use the following projects and data sources.
 
 ## Code
 
-### POE2_HTC (planned, Phase 1)
+### POE2_HTC (Phase 1)
 - Source: https://github.com/Dboire9/POE2_HTC
 - License: AGPL-3.0
-- Use: crafting engine and optimiser (`packages/engine`, `packages/optimizer`),
-  vendored as a git submodule pinned to a commit and bundled into `static/engine/`.
+- Pinned commit: `fffaac45296396d7c5dfcd0fb8cd7239e2cbfd44` (2026-12-19), git submodule at `vendor/poe2htc`.
+  Vendor files are not modified.
+- Use: crafting engine and optimiser (`packages/engine`, `packages/optimizer`, and the solve
+  wrapper `src/lib/solve.ts`), bundled into `static/engine/worker.js`. Its shipped patch data
+  (`data/patches/<patch>/`) is copied to `static/engine/data/`.
 - Its game data is itself derived from RePoE, poe2db weights and poe.ninja prices.
 
 ### Path of Building PoE2 (planned, optional, Phases 3 and 7b)
@@ -20,7 +23,8 @@ It uses or plans to use the following projects and data sources.
 
 ## Data
 
-- **RePoE2** game data: already used by `scripts/build_mod_data.py` to build `app/data/mod_pool.json`.
+- **RePoE2** game data: reaches this app only through POE2_HTC's patch data (see above). The earlier
+  `scripts/build_mod_data.py` and `app/data/mod_pool.json` were removed in Phase 1.
 - **poe.ninja**: currency and item prices, and build popularity. Public data, used within their terms.
 - **Grinding Gear Games trade API**: item search and price lookup. Public API, used within GGG's rate limits and terms.
 
