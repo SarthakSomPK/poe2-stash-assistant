@@ -99,8 +99,15 @@
       </div>
 
       <div class="pf-panel" id="pf-panel-recommend" hidden>
-        <p class="card-hint">Suggests a build for your class, level and budget.</p>
+        <p class="card-hint">Ranks the builds in your library for your class, ascendancy, level and budget. poe.ninja does not share build popularity with other apps, so the library is made of builds you add.</p>
+        <div class="field">
+          <label for="pf-lib-input">Add a build to your library</label>
+          <textarea class="input" id="pf-lib-input" spellcheck="false" placeholder="Paste a Path of Building code, or a link such as https://pobb.in/..."></textarea>
+        </div>
+        <button type="button" class="btn" id="pf-lib-add">Add to library</button>
+        <ul class="rc-library" id="pf-lib-list" aria-label="Builds in your library"></ul>
         <button type="button" class="btn btn--primary" id="pf-recommend-btn">Recommend a build</button>
+        <div class="rc-results" id="pf-rec-results" aria-live="polite"></div>
       </div>
 
       <div class="pf-panel" id="pf-panel-custom" hidden>

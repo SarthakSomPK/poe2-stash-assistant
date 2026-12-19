@@ -1,6 +1,6 @@
 # 0005. Free data sources only
 
-- Status: accepted
+- Status: accepted (build meta from poe.ninja amended by 0007)
 - Date: 2026-12-19
 
 ## Context
