@@ -58,6 +58,64 @@
       <button type="submit" class="btn btn--primary" id="scan-btn">Scan stash</button>
     </form>
 
+    <section class="card profile-card" id="profile-card" aria-labelledby="pf-title">
+      <div class="card-head">
+        <h2 class="card-title" id="pf-title">Your character</h2>
+        <p class="card-hint">Saved on this computer. Recommendations use it without rescanning.</p>
+      </div>
+      <div class="pf-grid">
+        <div class="field">
+          <label for="pf-class">Class</label>
+          <select class="input" id="pf-class"></select>
+        </div>
+        <div class="field">
+          <label for="pf-ascendancy">Ascendancy</label>
+          <select class="input" id="pf-ascendancy"></select>
+        </div>
+        <div class="field">
+          <label for="pf-level">Level</label>
+          <input class="input num" type="number" id="pf-level" min="1" max="100" step="1" value="1">
+        </div>
+        <div class="field">
+          <label for="pf-budget" id="pf-budget-label">Crafting budget (chaos)</label>
+          <input class="input num" type="number" id="pf-budget" min="0" step="any" value="0" aria-describedby="pf-budget-hint">
+          <span class="card-hint" id="pf-budget-hint"></span>
+        </div>
+      </div>
+
+      <h3 class="card-subtitle" id="pf-build-title">Build</h3>
+      <div class="segmented pf-mode" role="group" aria-labelledby="pf-build-title">
+        <button type="button" id="pf-mode-import" data-mode="import" aria-pressed="true" class="active">Import</button>
+        <button type="button" id="pf-mode-recommend" data-mode="recommend" aria-pressed="false">Recommend</button>
+        <button type="button" id="pf-mode-custom" data-mode="custom" aria-pressed="false">Custom</button>
+      </div>
+
+      <div class="pf-panel" id="pf-panel-import">
+        <div class="field">
+          <label for="pf-import-input">Path of Building code or pobb.in link</label>
+          <textarea class="input" id="pf-import-input" spellcheck="false" placeholder="Paste a Path of Building code, or a link such as https://pobb.in/..."></textarea>
+        </div>
+        <button type="button" class="btn btn--primary" id="pf-import-btn">Import build</button>
+      </div>
+
+      <div class="pf-panel" id="pf-panel-recommend" hidden>
+        <p class="card-hint">Suggests a build for your class, level and budget.</p>
+        <button type="button" class="btn btn--primary" id="pf-recommend-btn">Recommend a build</button>
+      </div>
+
+      <div class="pf-panel" id="pf-panel-custom" hidden>
+        <div class="field">
+          <label for="pf-custom-skill">Main skill</label>
+          <input class="input" type="text" id="pf-custom-skill" autocomplete="off" placeholder="For example Lightning Conduit">
+        </div>
+        <p class="card-hint">Target mods per slot, one per line.</p>
+        <div class="pf-slots" id="pf-custom-slots"></div>
+      </div>
+
+      <p class="pf-message" id="pf-message" role="status" aria-live="polite"></p>
+      <div id="pf-summary"></div>
+    </section>
+
     <div id="error-container"></div>
 
     <div id="summary-container"></div>
@@ -190,5 +248,6 @@
 <div id="modal-root"></div>
 
 <script src="/app.js"></script>
+<script src="/profile.js"></script>
 </body>
 </html>
