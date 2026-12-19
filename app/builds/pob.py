@@ -309,9 +309,28 @@ def fetch_pobbin(url: str) -> str:
     return resp.text
 
 
+def _is_url(value: str) -> bool:
+    return bool(re.match(r"^[a-z][a-z0-9+.-]*://", value, re.I))
+
+
+def xml_for_input(text: str) -> str:
+    """Return the PoB XML for a code or a pobb.in link, without parsing.
+
+    Used by the optional LuaJIT calculations (app/builds/calcs.py), which
+    need the raw XML rather than a parsed Build. The pobb.in raw endpoint
+    serves a base64 export code, so it is decoded here as well.
+    """
+    value = (text or "").strip()
+    if _is_url(value):
+        return decode_code(fetch_pobbin(value))
+    return decode_code(value)
+
+
 def import_input(text: str) -> Build:
     """Entry point: a PoB code or a pobb.in URL."""
     value = (text or "").strip()
-    if re.match(r"^[a-z][a-z0-9+.-]*://", value, re.I):
-        return import_code(fetch_pobbin(value), {"type": "pobb.in", "ref": value})
-    return import_code(value, {"type": "code", "ref": ""})
+    is_url = _is_url(value)
+    return parse_xml(
+        xml_for_input(value),
+        {"type": "pobb.in" if is_url else "code", "ref": value if is_url else ""},
+    )

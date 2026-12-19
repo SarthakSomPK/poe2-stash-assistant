@@ -1,0 +1,2 @@
+[PoB headless] dev mode, update check skipped
+__POB_CALCS_JSON__{"ok":true,"dps":1250000.5,"life":4500,"combined_dps":999999.0,"full_dps":888888.0,"resists":{"fire":75,"cold":75,"lightning":76,"chaos":-20}}
