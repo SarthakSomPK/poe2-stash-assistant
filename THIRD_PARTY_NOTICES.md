@@ -23,7 +23,8 @@ It uses or plans to use the following projects and data sources.
 
 ## Data
 
-- **RePoE2** game data: already used by `scripts/build_mod_data.py` to build `app/data/mod_pool.json`.
+- **RePoE2** game data: reaches this app only through POE2_HTC's patch data (see above). The earlier
+  `scripts/build_mod_data.py` and `app/data/mod_pool.json` were removed in Phase 1.
 - **poe.ninja**: currency and item prices, and build popularity. Public data, used within their terms.
 - **Grinding Gear Games trade API**: item search and price lookup. Public API, used within GGG's rate limits and terms.
 

@@ -143,50 +143,21 @@ Added on top of everything above (nothing in Phase 1 was rebuilt):
     is manual: pick your class/ascendancy from the real PoE2 1.0 roster,
     optionally paste an equipped item's in-game text (Ctrl+C) for
     before/after comparison.
-  - **Real modifier data**: `scripts/build_mod_data.py` downloads and
-    compiles the RePoE2 community datamine
-    (github.com/repoe-fork/poe2) into `app/data/base_types.json` and
-    `app/data/mod_pool.json` -- actual tags, tiers, required levels and
-    mutually-exclusive modifier groups, not invented data. Re-run it if
-    GGG patches the mod pool.
-  - **Deterministic crafting engine** (`app/domain/crafting_engine.py`):
-    computes real odds from the real eligible-mod pool for whatever
-    currency you're considering, with an honesty split that's spelled out
-    in that module's docstring:
-    - *Exact*: which mods are eligible at all; Annulment Orb's removal
-      odds (uniform over your item's actual current mod count).
-    - *Estimated, clearly labelled*: odds of hitting one specific mod when
-      adding a new one. **GGG does not publish real relative modifier
-      spawn weights anywhere public**, and neither does the RePoE2
-      datamine (its `spawn_weights` are flat 0/1 eligibility flags, not
-      weights -- confirmed by inspecting the raw data). So "equally likely
-      among eligible mods" is a documented modelling assumption, never
-      presented as a measured drop rate.
-    - *Qualitative*: Omens aren't modelled numerically (their exact bias
-      isn't in any available dataset) -- mentioned in strategy text only.
-    - *Untracked currency costs*: poe.ninja's PoE2 Currency overview only
-      prices Chaos/Divine/Exalted right now -- Transmutation, Augmentation,
-      Regal and Essence aren't tracked as priced currencies at all (they're
-      low/negligible-value basics in the real economy). Rather than
-      inventing a plausible-looking chaos price for them, the engine
-      reports their cost as untracked/0 with an explicit note -- never a
-      fabricated number.
-  - **Interactive decision tree** (`static/app.js`'s tree renderer): pan by
-    dragging, zoom with the scroll wheel or +/- buttons. Shows the current
-    item state, every available currency action, and that action's real
-    outcome branches (probability + description) computed live by the
-    engine above. Click **"Target a specific mod"** to see exact odds for
-    one specific modifier instead of the general split. Click **"This is
-    what I got"** on whichever branch actually happened in-game (optionally
-    matching the exact mod text) and the tree recalculates the *next* step
-    from that real new state -- the dynamic recalculation the brief asked
-    for, not a fixed script of steps.
-  - **Strategy comparison** (`app/domain/crafting_strategies.py`): Budget /
-    Balanced / High-End, built from the same real pool/cost data as the
-    tree, with expected and worst-case (95th-percentile) total cost.
-  - **Sessions are in-memory** (`app/crafting_session.py`) -- fine for a
-    single-user local tool, but a dev-server restart loses any
-    in-progress crafting session.
+  - **Crafting engine: POE2_HTC** (github.com/Dboire9/POE2_HTC, AGPL-3.0),
+    vendored as a pinned submodule in `vendor/poe2htc` and run in the
+    browser as a Web Worker (`static/engine/worker.js`, built from
+    `engine/`). It carries real modifier weights, tiers, families and
+    per-base limits for patch 1.0.0, and prices in exalt-equivalents from
+    its own price sheet (dated on screen). Every probability shown is the
+    engine's own `stepProbability`; mechanics it can't model (Vaal, Divine,
+    Fracturing, catalysts, sockets, league mechanics) are listed but
+    disabled with that reason, never estimated.
+  - **Workstation** (`static/app.js`): pick a base and item level, or paste
+    an item (Ctrl+C) or open one from your stash. Every currency action is
+    listed; unavailable ones say exactly why (for example "All 3 suffix
+    slots are full"). Open an action to see each outcome with its odds and
+    tier split, then record what actually happened; the item is validated
+    and the next step recalculates from the real new state.
   - **"Use Claude Design"**: this is a local Flask app, not a claude.ai
     artifact, so there's no separate Claude Design tool to hand off to
     here -- the dark PoE2-themed, card-and-edge decision-tree UI in
@@ -221,16 +192,9 @@ silently skipping):
 - Incremental sync bookkeeping (`app/storage/cache.py`) is implemented and
   tracks new/updated/removed items between scans, but the UI doesn't
   surface a "what changed since last scan" view yet.
-- **Essence/Omen specifics**: the engine treats "Essence" and omens
-  generically (a guaranteed-hit mechanic, and qualitative bias text,
-  respectively) rather than modelling each of the many individual essence
-  tiers and omen types with their own exact effects -- that would need a
-  per-tier data source this app doesn't have.
 - **Automated character sync** is impossible with no-login PoE2 APIs (see
   the Phase 2 section) -- it's manual entry by design, not a missing
   feature to add later.
-- Crafting sessions don't persist across a dev-server restart (in-memory
-  only -- see the Phase 2 section).
 
 ## Project layout
 
@@ -248,18 +212,13 @@ app/
     crafting.py            Phase 1 crafting plan builder (stash-tab teaser)
     presentation.py        Phase 2: clearer action labels + reasoning
     character.py           Phase 2: class roster, clipboard item parser
-    mod_data.py            Phase 2: loads mod_pool.json/base_types.json
-    crafting_engine.py     Phase 2: deterministic odds/cost engine
-    crafting_strategies.py Phase 2: Budget/Balanced/High-End comparison
   data/
     crafting_reference.json  Phase 1: generic currency-mechanic notes
-    base_types.json          Phase 2: compiled from RePoE2 (real data)
-    mod_pool.json             Phase 2: compiled from RePoE2 (real data)
   storage/cache.py        sqlite cache + incremental-sync snapshots
-  crafting_session.py     Phase 2: in-memory crafting-session state
   scanner.py              orchestrates one full scan
   main.py                 Flask routes
-scripts/build_mod_data.py   one-off: rebuilds app/data/*.json from RePoE2
+engine/                     crafting workstation API over POE2_HTC (TypeScript, esbuild)
+vendor/poe2htc/             POE2_HTC submodule (pinned, unmodified)
 static/                     dashboard + crafting workstation (vanilla JS)
 tests/                      48+ unit tests, plus a live-captured fixture
 ```
