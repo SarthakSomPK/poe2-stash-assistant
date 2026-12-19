@@ -2,9 +2,27 @@ name: Build executables
 on:
   push:
     tags: ["v*"]
+  pull_request:
   workflow_dispatch:
 jobs:
+  # The crafting engine (POE2_HTC, vendored as a submodule) is bundled into static/engine/ and committed,
+  # so the exe build needs no Node. This job proves the committed bundle matches the pinned sources.
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:engine
+      - name: Committed engine bundle is up to date
+        run: git diff --exit-code -- static/engine
+
   build:
+    if: github.event_name != 'pull_request'
+    needs: engine
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
