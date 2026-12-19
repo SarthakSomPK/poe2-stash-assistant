@@ -2,7 +2,7 @@
 
 ## Focus
 Phase 0 (foundation docs and licence) is in review. Next up, in parallel:
-- Phase 1: POE2_HTC integration and validator
+- Phase 1: POE2_HTC integration and validator. Built on `claude/phase-1-engine` and in review (PR to `claude/phase-0-foundation`). Its PR needs owner approval: CI workflow, new dev dependencies (esbuild, vitest) and CLAUDE.md. Follow-ups: desecration and perfect essences in the workstation UI, the optimiser (solve) in the UI, outcome labels with values instead of `#`.
 - Phase 3: character and build setup, PoB / pobb.in import
 - Phase 7a: poe.ninja build meta and recommender (needs Phase 3)
 
