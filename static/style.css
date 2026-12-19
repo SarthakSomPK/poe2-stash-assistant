@@ -348,6 +348,39 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
 .pf-skill .tag { margin-left: 4px; }
 .pf-unsupported { margin: 0; padding-left: 20px; font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.6; }
 .pf-unsupported-title { color: var(--orange); }
+
+/* ---------- Build recommendations ---------- */
+
+.rc-library { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; gap: 6px; }
+.rc-library li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--fs-sm); }
+.rc-lib-name { font-weight: 600; margin-right: 4px; }
+.rc-results { margin-top: 16px; }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.rc-card { background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px; min-width: 0; }
+.rc-card--best { border-color: var(--accent); margin-bottom: 8px; }
+.rc-head .tags { margin: 6px 0; }
+.rc-title { font-size: var(--fs-md); font-weight: 700; overflow-wrap: anywhere; }
+.rc-cost-line { margin: 10px 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; font-size: var(--fs-md); }
+.rc-list { margin: 0; padding-left: 20px; font-size: var(--fs-sm); line-height: 1.6; }
+.rc-good li::marker { color: var(--green); }
+.rc-bad li::marker { color: var(--orange); }
+.rc-details { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; font-size: var(--fs-sm); }
+.rc-details summary { cursor: pointer; font-weight: 600; }
+.rc-details summary:focus-visible, .rc-use:focus-visible, .rc-library .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rc-score { margin: 8px 0 0; display: grid; grid-template-columns: 1fr; gap: 2px 0; }
+.rc-score dt { font-weight: 600; margin-top: 6px; }
+.rc-score dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.rc-meter { width: 120px; height: 8px; accent-color: var(--accent); }
+.rc-reason { color: var(--text-muted); flex-basis: 100%; }
+.rc-totals { margin: 8px 0; }
+.rc-table-wrap { overflow-x: auto; }
+.rc-table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: var(--fs-xs); }
+.rc-table th, .rc-table td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.rc-table thead th { color: var(--text-muted); font-weight: 700; }
+.rc-table tbody th { font-weight: 600; white-space: nowrap; }
+.rc-mods { margin: 2px 0 0; padding-left: 16px; }
+.rc-cost, .rc-missing { color: var(--text-muted); margin-top: 2px; }
+.rc-use { margin-top: 14px; }
 @media (max-width: 760px) { .pf-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) { .pf-grid { grid-template-columns: 1fr; } }
 
@@ -689,3 +722,4 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.pf-panel > .card-hint { margin-bottom: 10px; }
