@@ -27,6 +27,7 @@ Local tool: scans public PoE2 stash tabs, prices items, recommends actions, and
 - Never fabricate probabilities, weights, prices or stats. If data is missing, show "unknown" or label the figure as unsupported or estimated.
 - Free data sources only (poe.ninja, GGG trade API, RePoE2, PoB export codes, pobb.in). No paid services. No scraping of guide sites.
 - One crafting engine: POE2_HTC. Do not add new logic to the legacy Python engine; Phase 1 replaces it.
+- Optional features are gated behind a feature flag before any I/O (decode, network, subprocess); the app must work with every gate off.
 - Explanations are templates filled from engine output. No LLM calls.
 - Tests for logic you add; a failing test first for each bug.
 - Git: one branch per phase (`claude/phase-N-...`), PRs stack on `claude/ui-redesign` until PR #2 merges. Never push to `main`.
