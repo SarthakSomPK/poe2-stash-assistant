@@ -96,6 +96,7 @@
           <textarea class="input" id="pf-import-input" spellcheck="false" placeholder="Paste a Path of Building code, or a link such as https://pobb.in/..."></textarea>
         </div>
         <button type="button" class="btn btn--primary" id="pf-import-btn">Import build</button>
+        <button type="button" class="btn" id="pf-calc-btn" hidden title="Optional: recalculates DPS, life and resists locally through Path of Building (needs LuaJIT and a PoB install on the server).">Recalculate with Path of Building</button>
       </div>
 
       <div class="pf-panel" id="pf-panel-recommend" hidden>
@@ -114,6 +115,7 @@
 
       <p class="pf-message" id="pf-message" role="status" aria-live="polite"></p>
       <div id="pf-summary"></div>
+      <div id="pf-calcs"></div>
     </section>
 
     <div id="error-container"></div>

@@ -243,6 +243,7 @@
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) { setMessage(data.error || "The build could not be imported.", true); return; }
+      renderCalcs(null);  // stale results from a previous build
       const note = applyBuild(data, "import");
       setMessage("Build imported." + note);
     } catch (e) {
@@ -326,6 +327,58 @@
     }, 300);
   }
 
+  // ------------------------------------------------------------ PoB calculations (optional, Phase 7b)
+  // Shown only when the server reports LuaJIT + PoB available; the app is
+  // fully usable without them. Stats come from the server's recalculation;
+  // anything PoB did not return is left out rather than guessed.
+
+  function renderCalcs(calcs) {
+    const box = el("pf-calcs");
+    if (!box) return;
+    if (!calcs) { box.innerHTML = ""; return; }
+    const chips = [];
+    const add = (label, value, suffix) => {
+      if (value != null) chips.push(`<span class="pf-stat">${escapeHtml(label)}<b class="num">${fmtNumber(value)}${suffix}</b></span>`);
+    };
+    add("Recalc DPS", calcs.dps, "");
+    add("Combined DPS", calcs.combined_dps, "");
+    add("Full DPS", calcs.full_dps, "");
+    add("Life", calcs.life, "");
+    const r = calcs.resists || {};
+    add("Fire res", r.fire, "%");
+    add("Cold res", r.cold, "%");
+    add("Lightning res", r.lightning, "%");
+    add("Chaos res", r.chaos, "%");
+    box.innerHTML = chips.length
+      ? `<h4 class="pf-section-title">Path of Building recalculation</h4><div class="pf-stats">${chips.join("")}</div>`
+      : `<p class="pf-build-meta">Path of Building ran but returned no usable stats.</p>`;
+  }
+
+  async function calculateBuild() {
+    const input = el("pf-import-input").value.trim();
+    if (!input) { setMessage("Paste a Path of Building code or a pobb.in link first.", true); return; }
+    const btn = el("pf-calc-btn");
+    btn.disabled = true;
+    btn.textContent = "Calculating...";
+    setMessage("");
+    try {
+      const resp = await fetch("/api/builds/calcs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) { setMessage(data.error || "The build could not be calculated.", true); renderCalcs(null); return; }
+      renderCalcs(data);
+      setMessage("Path of Building recalculation finished.");
+    } catch (e) {
+      setMessage("Could not reach the app's server to calculate.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Recalculate with Path of Building";
+    }
+  }
+
   // ------------------------------------------------------------ startup
 
   function applyAccountAndLeague() {
@@ -354,6 +407,13 @@
       const resp = await fetch("/api/profile");
       if (resp.ok) profile = Object.assign(profile, await resp.json());
     } catch (e) { setMessage("Could not load your saved character.", true); }
+    try {
+      // Optional Phase 7b feature: the recalculate button appears only when
+      // the server has LuaJIT and a Path of Building checkout available.
+      const resp = await fetch("/api/builds/calcs-status");
+      const info = await resp.json();
+      el("pf-calc-btn").hidden = !(info && info.available);
+    } catch (e) { /* optional feature: the button stays hidden */ }
 
     fillClasses();
     el("pf-level").value = profile.level;
@@ -380,6 +440,7 @@
   el("pf-budget").addEventListener("blur", syncBudget);
   document.querySelectorAll(".pf-mode button").forEach((btn) => btn.addEventListener("click", () => setMode(btn.dataset.mode)));
   el("pf-import-btn").addEventListener("click", importBuild);
+  el("pf-calc-btn").addEventListener("click", calculateBuild);
   el("pf-recommend-btn").addEventListener("click", recommendBuild);
   el("pf-custom-skill").addEventListener("input", onCustomInput);
   el("pf-custom-slots").addEventListener("input", onCustomInput);
