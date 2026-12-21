@@ -4,13 +4,10 @@ const state = {
   rates: { chaos_per_divine: null, chaos_per_exalted: null },
   currencyPref: "auto",
   craft: {
-    item: null, // workstation item state, as the engine worker reads it
-    baseName: null,
+    // The item itself lives in the store (static/store.js), loaded lazily by craftStore():
+    // actual + simulated state, undo/redo/reset, spent/unpriced, history and notes all live there.
+    // Only UI concerns that aren't part of the item stay here.
     character: null,
-    spentEx: 0, // priced steps, in exalted orbs from the engine's price sheet
-    unpriced: 0, // steps with no price on the sheet (not counted in spentEx)
-    history: [],
-    notes: [],
     currentLeague: null,
     engineInfo: null,
     mode: "guided",
@@ -453,6 +450,44 @@ function showEngineInfo() {
     + `${i.pricesEstimated ? "; the sheet marks its prices as estimates" : ""}.`;
 }
 
+// ---- Item store: actual + simulated state, undo/redo/reset, persistence (static/store.js) ----
+// Like the engine client, this is an ES module loaded on demand. One store holds both the actual
+// item and the simulation; the inspector, tree, budget and history below only ever read from it,
+// and every edit goes through the store so it can be undone, redone or reset.
+
+let storeModule = null;
+let storeInstance = null;
+let storeReady = null;
+
+function craftStore() {
+  if (!storeReady) {
+    storeReady = import("/store.js").then((m) => {
+      storeModule = m;
+      storeInstance = m.createStore({ storage: window.localStorage });
+      storeInstance.subscribe(onStoreChange);
+      return m;
+    });
+  }
+  return storeReady;
+}
+
+// Every store change re-renders the panels that read from it. Render functions are declared
+// below; they guard on storeInstance so an early call is harmless.
+function onStoreChange() {
+  updateBudgetDisplay();
+  renderHistory();
+  renderInspector();
+  renderTree();
+}
+
+// Hydrate from localStorage at load and paint whatever a previous session left behind.
+async function initCraftStore() {
+  try {
+    await craftStore();
+    onStoreChange();
+  } catch (e) { /* the store won't load: panels keep their empty states */ }
+}
+
 const fmtEx = (n) => `${n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)} ex`;
 const costText = (cost) => (cost && cost.priced ? fmtEx(cost.amount) : "price unknown");
 const fmtPct = (p) => (p >= 0.1 ? `${(p * 100).toFixed(1)}%` : p >= 0.001 ? `${(p * 100).toFixed(2)}%` : p > 0 ? "<0.1%" : "0%");
@@ -491,7 +526,7 @@ async function startCraftingSession() {
   try { engine = await craftEngine(); } catch (err) { alert("The crafting engine didn't load: " + err.message); return; }
 
   const pasted = el("craft-paste").value.trim();
-  if (pasted) { loadParsed(await engine.parseItem(pasted)); return; }
+  if (pasted) { await loadParsed(await engine.parseItem(pasted)); return; }
 
   const baseType = el("base-type-search").value.trim();
   if (!baseType) { alert("Pick a base type first (start typing in the Base type field), or paste an item."); return; }
@@ -503,7 +538,7 @@ async function startCraftingSession() {
   };
   const errors = await engine.validate(item);
   if (errors.length) { alert(errors.join("\n")); return; }
-  resetCraft(item, hit.name, []);
+  await resetCraft(item, hit.name, []);
 }
 
 async function openItemInWorkstation(item) {
@@ -512,13 +547,13 @@ async function openItemInWorkstation(item) {
   el("base-type-search").value = item.base_type || item.type_line;
   el("craft-ilvl").value = item.ilvl;
   try {
-    loadParsed(await (await craftEngine()).parseItem(item));
+    await loadParsed(await (await craftEngine()).parseItem(item));
   } catch (err) {
     alert("Couldn't bring that item into the workstation: " + err.message);
   }
 }
 
-function loadParsed(res) {
+async function loadParsed(res) {
   if (!res.state) {
     alert([...res.problems, ...res.notes].join("\n") || "Couldn't read that item.");
     return;
@@ -527,21 +562,23 @@ function loadParsed(res) {
     ...res.problems, ...res.notes,
     ...res.unmatched.map((u) => `Not matched: "${u.text}". ${u.reason}${u.candidates && u.candidates.length ? ` It could be: ${u.candidates.join("; ")}.` : ""}`),
   ];
-  resetCraft(res.state, res.baseName, notes);
+  await resetCraft(res.state, res.baseName, notes);
 }
 
-function resetCraft(item, baseName, notes) {
-  Object.assign(state.craft, { item, baseName, notes, history: [], spentEx: 0, unpriced: 0, targets: {} });
+async function resetCraft(item, baseName, notes) {
+  await craftStore();
+  state.craft.targets = {};
   flowOpen.clear();
   flowAll.clear();
-  updateBudgetDisplay();
-  renderHistory();
-  renderTree();
+  // SET_ACTUAL clones the item into both slots and clears the undo stacks; the subscription
+  // re-renders the panels.
+  storeInstance.dispatch({ type: "SET_ACTUAL", actual: item, baseName, notes });
 }
 
 function updateBudgetDisplay() {
-  const c = state.craft;
-  el("budget-amount").textContent = fmtEx(c.spentEx) + (c.unpriced ? ` + ${c.unpriced} unpriced` : "");
+  if (!storeInstance) return;
+  const s = storeInstance.state;
+  el("budget-amount").textContent = fmtEx(s.spentEx) + (s.unpriced ? ` + ${s.unpriced} unpriced` : "");
 }
 
 function stateTags(v) {
@@ -584,7 +621,8 @@ function outcomeClass(o, targeted) {
 
 async function renderTree() {
   const canvas = el("tree-canvas");
-  const item = state.craft.item;
+  await craftStore();
+  const item = storeInstance.state.simulated;
   if (!item) {
     canvas.innerHTML = '<div class="empty-state"><p class="empty-title">No crafting session yet</p><p>Choose a base type and press Start crafting to see your options and their odds.</p></div>';
     return;
@@ -612,7 +650,7 @@ async function renderTree() {
     <div class="flow-current">
       <div>
         <div class="flow-here">You are here</div>
-        <div class="flow-current-name">${escapeHtml(state.craft.baseName || view.baseGroup)}</div>
+        <div class="flow-current-name">${escapeHtml(storeInstance.state.baseName || view.baseGroup)}</div>
       </div>
       <div class="tags">${stateTags(view)}</div>
     </div>
@@ -713,7 +751,7 @@ async function openTargetPickerModal(actionId) {
   const { row } = flowResults.get(actionId);
   let mods = [];
   try {
-    const res = await (await craftEngine()).eligibleMods(state.craft.item, row.kind === "add" ? { action: actionId } : {});
+    const res = await (await craftEngine()).eligibleMods(storeInstance.state.simulated, row.kind === "add" ? { action: actionId } : {});
     mods = res.mods.filter((m) => !m.blocked);
   } catch (e) { /* the picker just shows no options */ }
 
@@ -791,27 +829,85 @@ function openAlchemyModal(row, res, first) {
 }
 
 async function applyStep(row, chosen) {
+  await craftStore();
   let res;
   try {
-    res = await (await craftEngine()).apply(state.craft.item, row.id, chosen);
+    // The engine's apply runs the deep validator on both the current and the resulting state,
+    // so a step the engine can't prove legal never reaches the store.
+    res = await (await craftEngine()).apply(storeInstance.state.simulated, row.id, chosen);
   } catch (err) { alert("The crafting engine failed: " + err.message); return; }
   if (!res.ok) { alert(res.error); return; }
-  const c = state.craft;
-  c.item = res.state;
-  if (res.cost.priced) c.spentEx += res.cost.amount; else c.unpriced += 1;
-  c.history.push({ label: row.label, summary: res.summary, cost: res.cost, probability: res.probability });
-  updateBudgetDisplay();
-  renderHistory();
-  renderTree();
+  storeInstance.dispatch({
+    type: "APPLY",
+    state: res.state,
+    cost: res.cost,
+    label: row.label,
+    summary: res.summary,
+    probability: res.probability,
+  });
 }
 
 function renderHistory() {
-  const c = state.craft;
-  el("history-list").innerHTML = (c.notes || []).map((n) => `<div class="step">${escapeHtml(n)}</div>`).join("")
-    + (c.history || []).map((h) => `
+  if (!storeInstance) return;
+  const s = storeInstance.state;
+  el("history-list").innerHTML = (s.notes || []).map((n) => `<div class="step">${escapeHtml(n)}</div>`).join("")
+    + (s.history || []).map((h) => `
     <div class="step"><b>${escapeHtml(h.label)}</b>: ${escapeHtml(h.summary)} &mdash; ${escapeHtml(costText(h.cost))} <span class="meta">(${fmtPct(h.probability)} chance)</span></div>
   `).join("");
 }
+
+// ---- Inspector: the current simulated item, with undo / redo / reset over the simulation ----
+
+async function renderInspector() {
+  if (!storeInstance) return;
+  const s = storeInstance.state;
+  const stateEl = el("inspector-state");
+  const errorEl = el("inspector-error");
+
+  errorEl.hidden = !s.lastError;
+  errorEl.textContent = s.lastError || "";
+
+  el("undo-btn").disabled = !storeModule.hasUndo(s);
+  el("redo-btn").disabled = !storeModule.hasRedo(s);
+  el("reset-btn").disabled = !s.actual;
+
+  if (!s.simulated) {
+    stateEl.innerHTML = '<div class="empty-state"><p class="empty-title">No item yet</p><p>Start a crafting session, or paste an item, and it will show up here.</p></div>';
+    return;
+  }
+
+  let view;
+  try {
+    view = await (await craftEngine()).describe(s.simulated);
+  } catch (e) {
+    stateEl.innerHTML = `<div class="empty-state"><p class="empty-title">The crafting engine failed</p><p>${escapeHtml(e.message)}</p></div>`;
+    return;
+  }
+  const modLine = (m, side) => `<li>${escapeHtml(m.text)} <span class="meta">${side}, tier ${m.tier}${m.fractured ? ", fractured" : ""}${m.desecrated ? ", desecrated" : ""}</span></li>`;
+  const mods = view.prefixes.map((m) => modLine(m, "prefix")).concat(view.suffixes.map((m) => modLine(m, "suffix"))).join("");
+  stateEl.innerHTML = `
+    <div class="inspector-name rarity-${escapeHtml(capitalise(view.rarity))}">${escapeHtml(s.baseName || view.baseGroup)}</div>
+    <div class="tags">${stateTags(view)}</div>
+    ${mods ? `<ul class="flow-mods inspector-mods">${mods}</ul>` : '<div class="inspector-empty-mods">No modifiers yet.</div>'}
+  `;
+}
+
+// Undo / redo / reset act on the simulation only; the actual item is never touched.
+el("undo-btn").addEventListener("click", () => storeInstance && storeInstance.dispatch({ type: "UNDO" }));
+el("redo-btn").addEventListener("click", () => storeInstance && storeInstance.dispatch({ type: "REDO" }));
+el("reset-btn").addEventListener("click", () => storeInstance && storeInstance.dispatch({ type: "RESET" }));
+
+// Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z redoes, while the crafting tab is open and
+// the focus isn't in a text field (so typing isn't hijacked).
+document.addEventListener("keydown", (e) => {
+  if (!storeInstance || !el("craft-tab").classList.contains("active")) return;
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const key = (e.key || "").toLowerCase();
+  if (key === "z" && !e.shiftKey) { e.preventDefault(); storeInstance.dispatch({ type: "UNDO" }); }
+  else if (key === "y" || (key === "z" && e.shiftKey)) { e.preventDefault(); storeInstance.dispatch({ type: "REDO" }); }
+});
 
 el("current-item-text").addEventListener("change", async () => {
   const raw = el("current-item-text").value.trim();
@@ -828,3 +924,4 @@ el("current-item-text").addEventListener("change", async () => {
 });
 
 loadClasses();
+initCraftStore();
