@@ -1,5 +1,6 @@
 const state = {
   recommendations: [],
+  targets: {}, // slot -> {tiers: {tier: [{id, text}]}} from /api/targets
   summary: null,
   rates: { chaos_per_divine: null, chaos_per_exalted: null },
   currencyPref: "auto",
@@ -828,3 +829,273 @@ el("current-item-text").addEventListener("change", async () => {
 });
 
 loadClasses();
+
+// =======================================================================
+// Targets: per-slot tiered target mods, stash recommendations, craft vs buy
+// =======================================================================
+
+const SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring", "Belt", "Shield", "Weapon"];
+const TIERS = ["Mandatory", "High Priority", "Desirable", "Alternative", "Unwanted"];
+
+let targetsEngine = null;
+async function targetsEngineClient() {
+  if (!targetsEngine) {
+    const m = await import("/engine/client.js");
+    targetsEngine = m.createEngineClient();
+    await targetsEngine.init();
+  }
+  return targetsEngine;
+}
+
+async function loadTargets() {
+  try {
+    const resp = await fetch("/api/targets");
+    if (resp.ok) state.targets = await resp.json();
+  } catch (e) { /* non-fatal -- target editor starts empty */ }
+  renderTargetEditor();
+}
+
+function slotTargets(slot) {
+  return ((state.targets || {})[slot] || {}).tiers || {};
+}
+
+function saveSlot(slot) {
+  return fetch(`/api/targets/${encodeURIComponent(slot)}`, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({tiers: slotTargets(slot)}),
+  }).then((r) => r.ok || r.json().then((e) => { throw new Error(e.error || "Save failed"); }));
+}
+
+function renderTargetEditor() {
+  const container = el("te-target-slots");
+  const slotSelect = el("te-slot");
+  slotSelect.innerHTML = SLOTS.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  container.innerHTML = "";
+  for (const slot of SLOTS) {
+    const tiers = slotTargets(slot);
+    let html = `<h3 class="card-subtitle">${escapeHtml(slot)}</h3>`;
+    for (const tier of TIERS) {
+      const mods = tiers[tier] || [];
+      const chips = mods.map((m) => {
+        const key = m.id || m.text;
+        return `<span class="target-mod-chip">${escapeHtml(m.text)}`
+          + `<button type="button" class="target-mod-remove" data-slot="${escapeHtml(slot)}" data-tier="${escapeHtml(tier)}" data-key="${escapeHtml(key)}">&times;</button></span>`;
+      }).join("");
+      html += `
+        <div class="target-tier">
+          <div class="target-tier-head"><span class="target-tier-label">${escapeHtml(tier)}</span></div>
+          <div class="target-tier-mods">${chips}</div>
+          <div class="field field--inline" style="margin-top:6px">
+            <input class="input" type="text" placeholder="Add a mod..." data-slot="${escapeHtml(slot)}" data-tier="${escapeHtml(tier)}">
+            <button type="button" class="btn btn--ghost target-mod-add" data-slot="${escapeHtml(slot)}" data-tier="${escapeHtml(tier)}">Add</button>
+          </div>
+        </div>`;
+    }
+    container.insertAdjacentHTML("beforeend", html);
+  }
+}
+
+el("te-target-slots").addEventListener("click", async (e) => {
+  const remove = e.target.closest(".target-mod-remove");
+  if (remove) {
+    const slot = remove.dataset.slot; const tier = remove.dataset.tier; const key = remove.dataset.key;
+    const mods = (slotTargets(slot)[tier] || []).filter((m) => (m.id || m.text) !== key);
+    slotTargets(slot)[tier] = mods;
+    try { await saveSlot(slot); renderTargetEditor(); } catch (err) { showError(err); }
+    return;
+  }
+  const add = e.target.closest(".target-mod-add");
+  if (add) {
+    const slot = add.dataset.slot; const tier = add.dataset.tier;
+    const input = add.closest(".field").querySelector("input");
+    const text = input.value.trim();
+    if (!text) return;
+    (slotTargets(slot)[tier] = slotTargets(slot)[tier] || []).push({id: "", text});
+    input.value = "";
+    try { await saveSlot(slot); renderTargetEditor(); } catch (err) { showError(err); }
+  }
+});
+
+el("te-show-eligible").addEventListener("click", async () => {
+  const slot = el("te-slot").value;
+  const base = el("te-base").value.trim();
+  const ilvl = parseInt(el("te-ilvl").value) || 82;
+  if (!base) { alert("Enter a base type first."); return; }
+  const list = el("te-eligible-items");
+  list.textContent = "Loading eligible mods from the engine...";
+  el("te-eligible-list").hidden = false;
+  try {
+    const eng = await targetsEngineClient();
+    const bases = await eng.searchBases(base, 5);
+    if (!bases.length) { list.textContent = "No matching base type."; return; }
+    const st = await eng.whiteState(bases[0].id, ilvl);
+    const res = await eng.eligibleMods(st, {});
+    list.innerHTML = res.mods.map((m) => `
+      <div class="eligible-mod">
+        <span class="eligible-mod-text">${escapeHtml(m.text)}</span>
+        <button type="button" class="btn btn--ghost te-add-eligible"
+          data-slot="${escapeHtml(slot)}" data-text="${escapeHtml(m.text)}">Add to Desirable</button>
+      </div>`).join("");
+  } catch (err) {
+    list.textContent = "Engine unavailable: " + err;
+  }
+});
+
+el("te-eligible-items").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".te-add-eligible");
+  if (!btn) return;
+  const slot = btn.dataset.slot; const text = btn.dataset.text;
+  if (!(slotTargets(slot)["Desirable"] = slotTargets(slot)["Desirable"] || []).some((m) => m.text === text)) {
+    slotTargets(slot)["Desirable"].push({id: "", text});
+  }
+  try { await saveSlot(slot); renderTargetEditor(); } catch (err) { showError(err); }
+});
+
+el("te-derive-from-build").addEventListener("click", async () => {
+  try {
+    const resp = await fetch("/api/builds/library");
+    if (!resp.ok) throw new Error("Couldn't load your build library.");
+    const data = await resp.json();
+    const build = (data.builds || [])[0]?.build;
+    if (!build || !build.items) { alert("No imported build with items found."); return; }
+    for (const item of build.items) {
+      if (!item.slot || !item.explicits || !SLOTS.includes(item.slot)) continue;
+      const tier = "Desirable";
+      slotTargets(item.slot)[tier] = slotTargets(item.slot)[tier] || [];
+      for (const text of item.explicits) {
+        if (!slotTargets(item.slot)[tier].some((m) => m.text === text)) {
+          slotTargets(item.slot)[tier].push({id: "", text});
+        }
+      }
+    }
+    for (const slot of SLOTS) await saveSlot(slot);
+    renderTargetEditor();
+  } catch (err) { showError(err); }
+});
+
+// ---- populate class selects ----
+const origLoadClasses = loadClasses;
+loadClasses = async function () {
+  await origLoadClasses();
+  try {
+    const resp = await fetch("/api/classes");
+    const classes = await resp.json();
+    const opts = Object.keys(classes).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    el("sr-class").innerHTML = '<option value="">(none)</option>' + opts;
+  } catch (e) { /* non-fatal */ }
+};
+
+// ---- stash recommendations ----
+el("sr-score").addEventListener("click", async () => {
+  const className = el("sr-class").value;
+  const ascendancy = el("sr-ascendancy").value || null;
+  if (!state.recommendations || !state.recommendations.length) {
+    el("sr-hint").hidden = false; return;
+  }
+  const items = state.recommendations.map((r) => r.item);
+  try {
+    const resp = await fetch("/api/stash-recommendations", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({items, class: className, ascendancy}),
+    });
+    const data = await resp.json();
+    renderStashRecommendations(data.recommendations || []);
+  } catch (err) { showError("Couldn't score stash items: " + err); }
+});
+
+function renderStashRecommendations(recs) {
+  const list = el("sr-list");
+  if (!recs.length) {
+    list.innerHTML = '<div class="empty-state"><p class="empty-title">No target matches</p><p>Set targets per slot, then score your scanned items.</p></div>';
+    return;
+  }
+  list.innerHTML = recs.map((r) => {
+    const color = colorForAction(r.verdict && r.verdict.includes("unwanted") ? "REFORGE" : "KEEP");
+    const matched = r.matched.map((m) => `${escapeHtml(m.mod.text)} (${m.tier})`).join(", ");
+    return `
+      <div class="item-row ${color}">
+        <span class="item-main">
+          <span class="item-head">
+            <span class="item-name">${escapeHtml(r.item_name)}</span>
+            <span class="item-base">${escapeHtml(r.base_type)}</span>
+          </span>
+          <span class="tags"><span class="badge" style="background:var(--border);color:var(--text)">score ${r.score}</span>
+          ${r.tier ? `<span class="badge tier-${r.tier.replace(/ /g,'-')}">${escapeHtml(r.tier)}</span>` : ""}</span>
+        </span>
+        <span class="item-price">${escapeHtml(r.verdict)}</span>
+      </div>
+      <div class="targets-reason">${escapeHtml(r.reason)}${matched ? ` <span class="meta">Matched: ${matched}</span>` : ""}</div>`;
+  }).join("");
+}
+
+// ---- craft vs buy ----
+el("cvb-compare").addEventListener("click", async () => {
+  const raw = el("cvb-item").value.trim();
+  const league = el("cvb-league").value;
+  const craftCostRaw = el("cvb-craft-cost").value.trim();
+  const craftCost = craftCostRaw ? parseFloat(craftCostRaw) : null;
+  if (!raw) { alert("Paste an item to compare."); return; }
+  try {
+    const parsed = await (await fetch("/api/character/parse-item", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({raw_text: raw}),
+    })).json();
+    const item = {
+      id: "compare-1", name: parsed.name, type_line: parsed.type_line, base_type: parsed.base_type,
+      rarity: parsed.rarity, identified: true, ilvl: parsed.item_level || 82, corrupted: !!parsed.corrupted,
+      quality: parsed.quality, sockets: 0, stack_size: null,
+      implicit_mods: [], explicit_mods: (parsed.mod_lines || []).map((t) => ({text: t, stat_ids: []})),
+      note: null, icon: null,
+    };
+    // Target mods for the item's guessed slot, if any.
+    const slot = slot_for_item_ui(item);
+    const target_mods = slot ? (slotTargets(slot)["Desirable"] || []).concat(slotTargets(slot)["Mandatory"] || []) : [];
+    const resp = await fetch("/api/craft-vs-buy", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({item, target_mods, craft_cost_chaos: craftCost, league}),
+    });
+    const data = await resp.json();
+    renderCraftVsBuy(data);
+  } catch (err) { showError("Craft vs buy failed: " + err); }
+});
+
+function slot_for_item_ui(item) {
+  const name = (item.base_type || item.type_line || "").toLowerCase();
+  for (const slot of SLOTS) {
+    const key = slot.toLowerCase();
+    if (name.includes(key)) return slot;
+  }
+  if (name.includes("amulet")) return "Amulet";
+  if (name.includes("ring")) return "Ring";
+  if (name.includes("belt")) return "Belt";
+  if (name.includes("boots") || name.includes("greaves")) return "Boots";
+  if (name.includes("gloves") || name.includes("gauntlets")) return "Gloves";
+  if (/helmet|hood|crown|cap|mask|greathelm/.test(name)) return "Helmet";
+  if (/body armour|hauberk|robe|vest|tunic|coat|garb|wrappings/.test(name)) return "Body Armour";
+  if (name.includes("shield")) return "Shield";
+  if (/sword|axe|dagger|bow|staff|wand|sceptre|claw|spear|warstaff/.test(name)) return "Weapon";
+  return null;
+}
+
+function renderCraftVsBuy(d) {
+  const panel = el("cvb-result");
+  const price = d.trade_price_chaos == null ? "not available" : fmtChaos(d.trade_price_chaos);
+  const craft = d.craft_cost_chaos == null ? "not provided" : fmtChaos(d.craft_cost_chaos);
+  let verdictColor = "blue";
+  if (d.recommendation === "buy") verdictColor = "green";
+  if (d.recommendation === "craft") verdictColor = "purple";
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="result-summary">
+      <div class="result-line"><span class="result-label">Item</span><span class="result-value">${escapeHtml(d.item_name)} (${escapeHtml(d.base_type)})</span></div>
+      <div class="result-line"><span class="result-label">Targets met</span><span class="result-value">${d.targets_met} / ${d.targets_total}</span></div>
+      <div class="result-line"><span class="result-label">Engine craft cost</span><span class="result-value">${craft}</span></div>
+      <div class="result-line"><span class="result-label">Best trade price</span><span class="result-value">${price}</span> <span class="meta">(${escapeHtml(d.price_source || "none")}, ${escapeHtml(d.price_confidence || "")} confidence)</span></div>
+      <div class="result-line"><span class="result-label">Recommendation</span><span class="badge" style="border-color:var(--${verdictColor}); color:var(--text);">${d.recommendation}</span></div>
+    </div>
+    <div class="result-reason">${escapeHtml(d.reason)}${d.price_notes ? ` <span class="meta">${escapeHtml(d.price_notes)}</span>` : ""}</div>`;
+}
+
+// Load targets once the page is ready.
+loadTargets();

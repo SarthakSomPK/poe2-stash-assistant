@@ -727,3 +727,32 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .pf-panel > .card-hint { margin-bottom: 10px; }
+
+/* ---------- Targets tab ---------- */
+
+.targets-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 900px) { .targets-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1300px) { .targets-grid { grid-template-columns: 1fr 1fr 1fr; } }
+
+.target-tier { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-raised); }
+.target-tier-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: var(--fs-sm); font-weight: 700; }
+.target-tier-label { flex: 1; }
+.target-tier-mods { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.target-mod-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: var(--fs-xs); }
+.target-mod-remove { background: none; border: none; color: var(--text-muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.target-mod-remove:hover { color: var(--red); }
+
+.eligible-mod { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); margin-bottom: 6px; font-size: var(--fs-sm); }
+.eligible-mod-text { flex: 1; color: var(--text-muted); }
+
+.targets-reason { margin-top: 8px; font-size: var(--fs-sm); color: var(--text-muted); }
+.targets-reason .meta { color: var(--accent-text); }
+
+.result-panel { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-raised); }
+.result-summary { font-size: var(--fs-sm); }
+.result-line { display: flex; justify-content: space-between; gap: 10px; margin: 4px 0; }
+.result-label { color: var(--text-muted); }
+.result-value { color: var(--text); font-variant-numeric: tabular-nums; }
+.result-reason { margin-top: 8px; font-size: var(--fs-sm); color: var(--text); }
+
+.mod-picker { margin-top: 10px; }
