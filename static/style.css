@@ -322,6 +322,35 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
 }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; }
 
+/* ---------- Your character (profile card) ---------- */
+
+.profile-card { margin-bottom: 16px; }
+.pf-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; }
+.pf-mode { max-width: 380px; margin-bottom: 14px; }
+.pf-panel .btn { margin-top: 2px; }
+.pf-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 12px; }
+.pf-slots textarea.input { min-height: 64px; }
+.pf-message { min-height: 1.4em; margin-top: 10px; font-size: var(--fs-sm); color: var(--text-muted); }
+.pf-message.is-error { color: var(--red); font-weight: 600; }
+
+.pf-build { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.pf-build-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; }
+.pf-build-name { font-size: var(--fs-md); font-weight: 700; }
+.pf-build-meta { color: var(--text-muted); font-size: var(--fs-sm); }
+.pf-section-title { font-size: var(--fs-sm); font-weight: 700; margin: 14px 0 6px; }
+.pf-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-stat { background: var(--surface-raised); border-radius: var(--r-sm); padding: 4px 10px; font-size: var(--fs-sm); }
+.pf-stat b { font-weight: 700; margin-left: 4px; }
+.pf-slot-list { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: var(--fs-sm); }
+.pf-slot-list dt { color: var(--text-muted); font-weight: 600; }
+.pf-slot-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pf-skill { font-size: var(--fs-sm); margin: 0 0 4px; }
+.pf-skill .tag { margin-left: 4px; }
+.pf-unsupported { margin: 0; padding-left: 20px; font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.6; }
+.pf-unsupported-title { color: var(--orange); }
+@media (max-width: 760px) { .pf-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .pf-grid { grid-template-columns: 1fr; } }
+
 /* ---------- Stash summary ---------- */
 
 .summary {
