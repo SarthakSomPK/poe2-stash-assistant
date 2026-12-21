@@ -503,7 +503,6 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
   gap: 16px;
   align-items: start;
 }
-#strategy-container:empty { display: none; }
 .craft-side, .craft-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 .budget-tracker {
@@ -524,6 +523,22 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
 .history-list .step { padding: 7px 0; border-bottom: 1px solid var(--border); }
 .history-list .step:last-child { border-bottom: none; }
 .history-list .step b { color: var(--text); }
+
+.inspector-controls { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.inspector-error {
+  background: color-mix(in srgb, var(--red) var(--tint), var(--surface));
+  border: 1px solid var(--red);
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  margin-bottom: 12px;
+  font-size: var(--fs-sm);
+}
+.inspector-state { font-size: var(--fs-sm); }
+.inspector-name { font-weight: 700; color: var(--text); margin-bottom: 8px; line-height: 1.3; }
+.inspector-mods { margin: 8px 0 0; }
+.inspector-empty-mods { color: var(--text-muted); }
+.inspector-state .empty-state { padding: 16px 8px; }
 
 .strategy-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .strategy-card { background: var(--surface-sunken); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px; font-size: var(--fs-sm); }
@@ -670,6 +685,11 @@ textarea.input { min-height: 96px; resize: vertical; font-family: inherit; }
 .outcome:hover .outcome-cta { color: var(--text); }
 
 .flow-done { margin-top: 12px; }
+.flow-mods { margin: 8px 0 12px; padding-left: 20px; font-size: var(--fs-sm); }
+.flow-mods .meta, .history-list .meta { font-size: var(--fs-xs); color: var(--text-muted); }
+.flow-unavailable { margin-top: 12px; font-size: var(--fs-sm); color: var(--text-muted); }
+.flow-unavailable summary { cursor: pointer; }
+.flow-unavailable ul { margin: 6px 0; padding-left: 20px; }
 
 /* ---------- Responsive + motion ---------- */
 

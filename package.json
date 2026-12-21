@@ -1,0 +1,16 @@
+{
+  "name": "poe2-stash-assistant-engine",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Browser crafting engine for PoE2 Stash Assistant: POE2_HTC bundled into a Web Worker.",
+  "scripts": {
+    "build:engine": "node engine/build.mjs",
+    "test": "vitest run --config engine/vitest.config.mjs",
+    "test:upstream": "vitest run --config engine/vitest.upstream.config.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "vitest": "4.1.12"
+  }
+}

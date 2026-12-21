@@ -189,6 +189,10 @@
               </select>
             </div>
           </div>
+          <div class="field">
+            <label for="craft-paste">Or paste an item to continue crafting it <span class="optional">optional</span></label>
+            <textarea class="input" id="craft-paste" placeholder="Hover the item in game, press Ctrl+C, paste here. Its base, item level and mods replace the fields above."></textarea>
+          </div>
 
           <h3 class="card-subtitle">Your character <span class="optional">optional</span></h3>
           <div class="field-row">
@@ -209,6 +213,21 @@
         </div>
 
         <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Inspector</h2>
+            <div class="inspector-controls" role="group" aria-label="Simulation history">
+              <button type="button" class="btn btn--small" id="undo-btn" disabled>Undo</button>
+              <button type="button" class="btn btn--small" id="redo-btn" disabled>Redo</button>
+              <button type="button" class="btn btn--small" id="reset-btn" disabled>Reset</button>
+            </div>
+          </div>
+          <div class="inspector-error" id="inspector-error" role="alert" hidden></div>
+          <div class="inspector-state" id="inspector-state">
+            <div class="empty-state"><p class="empty-title">No item yet</p><p>Start a crafting session, or paste an item, and it will show up here.</p></div>
+          </div>
+        </div>
+
+        <div class="card">
           <h2 class="card-title">Guidance</h2>
           <div class="segmented mode-toggle" role="group" aria-label="Guidance mode">
             <button type="button" id="mode-guided" class="active">Step by step</button>
@@ -225,10 +244,9 @@
       <div class="craft-main">
         <div class="budget-tracker">
           <span class="budget-label">Spent so far</span>
-          <span class="budget-amount num" id="budget-amount">0c</span>
+          <span class="budget-amount num" id="budget-amount">0 ex</span>
         </div>
-
-        <div id="strategy-container"></div>
+        <p class="card-hint" id="engine-info"></p>
 
         <div class="card">
           <div class="card-head">

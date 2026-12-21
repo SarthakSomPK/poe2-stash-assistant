@@ -1,21 +1,23 @@
 """Flask entrypoint: a couple of JSON API routes plus the static dashboard."""
 import logging
+import mimetypes
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 
 from app.config import RESOURCE_DIR
 
-from app import crafting_session
 from app.builds.routes import bp as builds_bp
 from app.clients.ninja_client import NinjaClient
 from app.clients.trade_client import TradeApiError, TradeClient
-from app.domain.character import CLASSES, CharacterProfile, compare_items, parse_clipboard_item
-from app.domain.crafting_strategies import build_strategy_comparison
-from app.domain.mod_data import eligible_mods, get_base_type, list_base_type_names
+from app.domain.character import CLASSES, compare_items, parse_clipboard_item
 from app.scanner import run_scan
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+# Windows can map .js to text/plain in the registry, and browsers refuse to run a module worker
+# served that way. The crafting engine (static/engine/) is an ES module worker, so pin the type.
+mimetypes.add_type("application/javascript", ".js")
 
 STATIC_DIR = RESOURCE_DIR / "static"
 
@@ -101,151 +103,6 @@ def parse_item():
         "base_type": parsed.base_type, "quality": parsed.quality, "item_level": parsed.item_level,
         "requirements": parsed.requirements, "sockets": parsed.sockets, "mod_lines": parsed.mod_lines,
         "corrupted": parsed.corrupted, "numeric_stats": parsed.numeric_stats(),
-    })
-
-
-@app.route("/api/base-types")
-def base_types():
-    query = (request.args.get("q") or "").strip().lower()
-    names = [n for n in list_base_type_names() if not query or query in n.lower()]
-    return jsonify(sorted(names)[:50])
-
-
-def _session_or_404(session_id):
-    session = crafting_session.get_session(session_id)
-    if session is None:
-        return None, (jsonify({"error": "Unknown or expired crafting session"}), 404)
-    return session, None
-
-
-def _serialize_state(state):
-    return {
-        "base_type": state.base_type, "tags": state.tags, "ilvl": state.ilvl, "rarity": state.rarity,
-        "corrupted": state.corrupted,
-        "prefixes": [vars(m) for m in state.prefixes],
-        "suffixes": [vars(m) for m in state.suffixes],
-        "open_prefix_slots": state.open_prefix_slots,
-        "open_suffix_slots": state.open_suffix_slots,
-    }
-
-
-@app.route("/api/crafting/session", methods=["POST"])
-def create_crafting_session():
-    payload = request.get_json(force=True, silent=True) or {}
-    base_type = payload.get("base_type", "")
-    if not get_base_type(base_type):
-        return jsonify({"error": f"Unknown base type '{base_type}'. Use /api/base-types to find a valid name."}), 400
-    character = None
-    char_payload = payload.get("character")
-    if char_payload and char_payload.get("class_name"):
-        character = CharacterProfile(class_name=char_payload["class_name"], ascendancy=char_payload.get("ascendancy"))
-    session = crafting_session.create_session(
-        base_type=base_type, ilvl=int(payload.get("ilvl", 1)), rarity=payload.get("rarity", "Normal"),
-        prefixes=payload.get("prefixes", []), suffixes=payload.get("suffixes", []), character=character,
-    )
-    return jsonify({"session_id": session.id, "state": _serialize_state(session.state), "available_actions": crafting_session.available_actions(session.state)})
-
-
-@app.route("/api/crafting/session/from-item", methods=["POST"])
-def create_crafting_session_from_item():
-    """Carries a scanned stash item (base type, ilvl, rarity, real
-    explicit mods) straight into a new crafting session -- the "Open in
-    Crafting Workstation" link from the stash scan's item detail modal.
-    """
-    payload = request.get_json(force=True, silent=True) or {}
-    item = payload.get("item") or {}
-    base_type = item.get("base_type", "")
-    if not get_base_type(base_type):
-        return jsonify({"error": f"Unknown base type '{base_type}' -- this item's base isn't in the compiled mod-pool data, so it can't be carried in automatically. Start a session from scratch instead."}), 400
-    if item.get("rarity") not in ("Normal", "Magic", "Rare"):
-        return jsonify({"error": f"Can't start a crafting session from a {item.get('rarity', 'unknown')} item -- the affix system only applies to Normal/Magic/Rare items."}), 400
-
-    character = None
-    char_payload = payload.get("character")
-    if char_payload and char_payload.get("class_name"):
-        character = CharacterProfile(class_name=char_payload["class_name"], ascendancy=char_payload.get("ascendancy"))
-
-    session, match_report = crafting_session.create_session_from_item(
-        base_type=base_type, ilvl=int(item.get("ilvl", 1)), rarity=item["rarity"],
-        corrupted=bool(item.get("corrupted", False)), explicit_mods=item.get("explicit_mods", []),
-        character=character,
-    )
-    return jsonify({
-        "session_id": session.id, "state": _serialize_state(session.state),
-        "available_actions": crafting_session.available_actions(session.state),
-        "match_report": match_report,
-    })
-
-
-@app.route("/api/crafting/session/<session_id>")
-def get_crafting_session(session_id):
-    session, error = _session_or_404(session_id)
-    if error:
-        return error
-    return jsonify({
-        "session_id": session.id, "state": _serialize_state(session.state),
-        "available_actions": crafting_session.available_actions(session.state),
-        "history": [vars(s) for s in session.history],
-    })
-
-
-@app.route("/api/crafting/session/<session_id>/eligible-mods")
-def crafting_eligible_mods(session_id):
-    session, error = _session_or_404(session_id)
-    if error:
-        return error
-    state = session.state
-    prefixes = eligible_mods(state.tags, state.ilvl, "prefix", state.occupied_groups)
-    suffixes = eligible_mods(state.tags, state.ilvl, "suffix", state.occupied_groups)
-    to_dict = lambda m: {"id": m.id, "text": m.text, "generation_type": m.generation_type, "required_level": m.required_level}
-    return jsonify({"prefixes": [to_dict(m) for m in prefixes], "suffixes": [to_dict(m) for m in suffixes]})
-
-
-@app.route("/api/crafting/session/<session_id>/strategies")
-def crafting_strategies(session_id):
-    session, error = _session_or_404(session_id)
-    if error:
-        return error
-    league = request.args.get("league", "").strip()
-    price_index = NinjaClient().build_price_index(league) if league else NinjaClient().build_price_index(NinjaClient().current_league())
-    strategies = build_strategy_comparison(session.state, session.priority_keywords, price_index)
-    return jsonify([vars(s) for s in strategies])
-
-
-@app.route("/api/crafting/session/<session_id>/simulate", methods=["POST"])
-def crafting_simulate(session_id):
-    session, error = _session_or_404(session_id)
-    if error:
-        return error
-    payload = request.get_json(force=True, silent=True) or {}
-    action = payload.get("action", "")
-    target_mod_id = payload.get("target_mod_id")
-    league = payload.get("league", "")
-    price_index = NinjaClient().build_price_index(league) if league else NinjaClient().build_price_index(NinjaClient().current_league())
-    result = crafting_session.simulate_session_action(session, action, price_index, target_mod_id=target_mod_id)
-    return jsonify({
-        "action": result.action, "currency_cost_chaos": result.currency_cost_chaos,
-        "expected_attempts_for_target": result.expected_attempts_for_target,
-        "worst_case_attempts_for_target": result.worst_case_attempts_for_target,
-        "notes": result.notes,
-        "branches": [vars(b) | {"resulting_state": None} for b in result.branches],
-    })
-
-
-@app.route("/api/crafting/session/<session_id>/commit", methods=["POST"])
-def crafting_commit(session_id):
-    session, error = _session_or_404(session_id)
-    if error:
-        return error
-    payload = request.get_json(force=True, silent=True) or {}
-    crafting_session.commit_step(
-        session, action=payload.get("action", ""), resulting_mod_id=payload.get("resulting_mod_id"),
-        resulting_text=payload.get("resulting_text"), cost_chaos=float(payload.get("cost_chaos", 0)),
-    )
-    return jsonify({
-        "state": _serialize_state(session.state),
-        "available_actions": crafting_session.available_actions(session.state),
-        "history": [vars(s) for s in session.history],
     })
 
 
