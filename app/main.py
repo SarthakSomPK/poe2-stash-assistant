@@ -8,9 +8,13 @@ from flask import Flask, jsonify, request, send_from_directory
 from app.config import RESOURCE_DIR
 
 from app.builds.routes import bp as builds_bp
-from app.clients.ninja_client import NinjaClient
+from app.builds.craft_vs_buy import compare_craft_vs_buy
+from app.builds.recommend_stash import recommend_stash_item
+from app.builds.targets import TargetStore, TargetTier, TargetMod
+from app.clients.ninja_client import NinjaClient, PriceIndex
 from app.clients.trade_client import TradeApiError, TradeClient
-from app.domain.character import CLASSES, compare_items, parse_clipboard_item
+from app.domain.character import CLASSES, CharacterProfile, compare_items, parse_clipboard_item
+from app.domain.models import Item, ModLine
 from app.scanner import run_scan
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -23,6 +27,140 @@ STATIC_DIR = RESOURCE_DIR / "static"
 
 app = Flask(__name__, static_folder=None)
 app.register_blueprint(builds_bp)
+
+# One target store for the whole app, persisted to the cache directory.
+target_store = TargetStore()
+
+
+def _item_from_dict(d: dict) -> Item:
+    """Rebuild an Item from a JSON payload (as sent by the frontend)."""
+    def mods(lines):
+        out = []
+        for m in lines or []:
+            out.append(ModLine(text=str(m.get("text", "")),
+                               stat_ids=list(m.get("stat_ids") or [])))
+        return out
+    return Item(
+        id=str(d.get("id", "")),
+        name=str(d.get("name", "")),
+        type_line=str(d.get("type_line", "")),
+        base_type=str(d.get("base_type", "")),
+        rarity=str(d.get("rarity", "")),
+        identified=bool(d.get("identified", True)),
+        ilvl=int(d.get("ilvl", 0) or 0),
+        corrupted=bool(d.get("corrupted", False)),
+        quality=d.get("quality"),
+        sockets=int(d.get("sockets", 0) or 0),
+        stack_size=d.get("stack_size"),
+        implicit_mods=mods(d.get("implicit_mods")),
+        explicit_mods=mods(d.get("explicit_mods")),
+        note=d.get("note"),
+        icon=d.get("icon"),
+        stash_tab_name=d.get("stash_tab_name"),
+        listed_price_amount=d.get("listed_price_amount"),
+        listed_price_currency=d.get("listed_price_currency"),
+        indexed_at=d.get("indexed_at"),
+    )
+
+
+@app.route("/api/targets", methods=["GET"])
+def list_targets():
+    return jsonify(target_store.all_targets())
+
+
+@app.route("/api/targets/<slot>", methods=["GET"])
+def get_slot_targets(slot):
+    return jsonify(target_store.slot(slot).to_dict())
+
+
+@app.route("/api/targets/<slot>", methods=["POST"])
+def add_slot_target(slot):
+    payload = request.get_json(force=True, silent=True) or {}
+    tier_name = payload.get("tier")
+    mod = payload.get("mod") or {}
+    try:
+        tier = TargetTier(tier_name)
+    except (ValueError, TypeError):
+        return jsonify({"error": f"tier must be one of {[t.value for t in TargetTier]}"}), 400
+    text = str(mod.get("text", "")).strip()
+    if not text:
+        return jsonify({"error": "mod text is required"}), 400
+    stored = target_store.add_target(slot, tier, str(mod.get("id", "") or ""), text)
+    return jsonify(stored.to_dict()), 201
+
+
+@app.route("/api/targets/<slot>", methods=["PUT"])
+def set_slot_targets(slot):
+    """Replace every tier for a slot. Body: {"tiers": {tier: [{id, text}]}}."""
+    payload = request.get_json(force=True, silent=True) or {}
+    tiers = payload.get("tiers")
+    if not isinstance(tiers, dict):
+        return jsonify({"error": "tiers object is required"}), 400
+    slot_targets = target_store.slot(slot)
+    for tier_name in [t.value for t in TargetTier]:
+        mods_data = tiers.get(tier_name)
+        if mods_data is None:
+            slot_targets.tiers[TargetTier(tier_name)] = {}
+        elif isinstance(mods_data, list):
+            slot_targets.set_targets(slot, TargetTier(tier_name), mods_data)
+    target_store.save()
+    return jsonify(target_store.slot(slot).to_dict())
+
+
+@app.route("/api/targets/<slot>", methods=["DELETE"])
+def clear_slot_targets(slot):
+    target_store.clear_slot(slot)
+    return jsonify({"cleared": slot})
+
+
+@app.route("/api/stash-recommendations", methods=["POST"])
+def stash_recommendations():
+    payload = request.get_json(force=True, silent=True) or {}
+    items_raw = payload.get("items")
+    if not isinstance(items_raw, list):
+        return jsonify({"error": "items must be a list of scanned items"}), 400
+    class_name = str(payload.get("class") or "")
+    ascendancy = payload.get("ascendancy") or None
+    character = CharacterProfile(class_name=class_name, ascendancy=ascendancy) if class_name else None
+
+    out = []
+    for d in items_raw:
+        try:
+            item = _item_from_dict(d)
+        except (TypeError, ValueError):
+            continue
+        slot = d.get("slot") or None
+        rec = recommend_stash_item(item, slot, target_store, character)
+        out.append(rec.to_dict())
+    return jsonify({"recommendations": out})
+
+
+@app.route("/api/craft-vs-buy", methods=["POST"])
+def craft_vs_buy():
+    payload = request.get_json(force=True, silent=True) or {}
+    item_raw = payload.get("item")
+    target_mods_raw = payload.get("target_mods")
+    if not isinstance(item_raw, dict) or not isinstance(target_mods_raw, list):
+        return jsonify({"error": "item and target_mods (a list) are required"}), 400
+    item = _item_from_dict(item_raw)
+    target_mods = [TargetMod(id=str(m.get("id", "") or ""), text=str(m.get("text", "")))
+                   for m in target_mods_raw if str(m.get("text", "")).strip()]
+    craft_cost = payload.get("craft_cost_chaos")
+    if craft_cost is not None:
+        try:
+            craft_cost = float(craft_cost)
+        except (TypeError, ValueError):
+            return jsonify({"error": "craft_cost_chaos must be a number"}), 400
+
+    league = str(payload.get("league") or "")
+    try:
+        price_index = NinjaClient().build_price_index(league) if league else PriceIndex()
+    except Exception:
+        price_index = PriceIndex()
+    trade_client = TradeClient() if league else None
+
+    result = compare_craft_vs_buy(item, target_mods, price_index, trade_client, league, craft_cost)
+    return jsonify(result.to_dict())
 
 
 @app.route("/")
