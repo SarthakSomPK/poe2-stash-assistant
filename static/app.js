@@ -515,6 +515,16 @@ document.querySelectorAll(".mode-toggle button").forEach((btn) => {
   });
 });
 
+const costInput = (id, key) => {
+  const input = el(id);
+  input.addEventListener("input", () => {
+    state.craft[key] = input.value === "" ? null : Number(input.value) || null;
+    renderTree();
+  });
+};
+costInput("craft-base-cost", "baseCost");
+costInput("craft-item-value", "itemValue");
+
 el("start-session-btn").addEventListener("click", startCraftingSession);
 
 async function startCraftingSession() {
@@ -597,6 +607,9 @@ function stateTags(v) {
 
 const flowOpen = new Map(); // action id -> open?
 const flowAll = new Set(); // action ids showing every outcome in guided mode
+let renderId = 0; // guards against a stale render overwriting a newer one
+let solveRun = null; // the in-flight markov solve, if any
+const solveCache = new Map(); // JSON item state -> markov result (bounded below)
 let flowResults = new Map(); // action id -> { row, res } from the last render
 const GUIDED_OUTCOMES = 12;
 
@@ -644,6 +657,58 @@ async function renderTree() {
   }
   flowResults = new Map(rows.map((r, i) => [r.id, { row: r, res: results[i] }]));
   const advanced = state.craft.mode === "advanced";
+
+  const pending = state.craft.pendingConfirm;
+  state.craft.pendingConfirm = null;
+
+  // The player's aim-for targets, as the engine's target input expects them.
+  const targetMods = [...new Set(Object.values(state.craft.targets).map((t) => t.modId))].map(
+    (modId) => ({ modId, tierDisplay: 1 }),
+  );
+
+  // True expected cost from the engine's MDP (markov), capped so a slow solve
+  // never blocks the panel: on timeout the odds still render, cost unknown.
+  let markov = null;
+  try {
+    const stateKey = JSON.stringify(storeInstance.state.simulated);
+    if (solveCache.has(stateKey)) markov = solveCache.get(stateKey);
+    else {
+      const engine = await craftEngine();
+      solveRun?.cancel();
+      const giveUp = new Promise((res) => setTimeout(res, 8000, null));
+      solveRun = engine.solve({ req: { kind: "item", item: entryForSolve(storeInstance.state.simulated), targets: targetMods } });
+      const solved = await Promise.race([solveRun.result.then((r) => r || null), giveUp]);
+      if (solved === null) solveRun.cancel();
+      else { markov = (solved && solved.markov) || null; solveRun = null; }
+      solveCache.set(stateKey, markov);
+      if (solveCache.size > 8) solveCache.clear();
+    }
+  } catch (e) { markov = null; solveRun = null; }
+
+  const myId = ++renderId;
+  let treeData = null;
+  let adviceList = [];
+  try {
+    const body = {
+      state: storeInstance.state.simulated,
+      actions: rows,
+      outcomes: results,
+      solveResult: markov ? { markov } : {},
+      targets: targetMods.map((t) => t.modId),
+      base_cost: state.craft.baseCost,
+      item_value: state.craft.itemValue,
+    };
+    if (pending) body.last_outcome = pending.outcome;
+    const resp = await fetch(pending ? "/api/crafting/confirm" : "/api/crafting/decision-tree", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (myId !== renderId) return;
+    if (!resp.ok) throw new Error(`server responded ${resp.status}`);
+    const data = await resp.json();
+    if (myId !== renderId) return;
+    treeData = data.tree;
+    adviceList = data.advice || [];
+  } catch (e) { /* non-fatal: odds still render, expected cost shows unknown */ }
 
   const modLine = (m, side) => `<li>${escapeHtml(m.text)} <span class="meta">${side}, tier ${m.tier}${m.fractured ? ", fractured" : ""}${m.desecrated ? ", desecrated" : ""}</span></li>`;
   const currentHtml = `
@@ -713,6 +778,27 @@ async function renderTree() {
       </section>`;
   };
 
+  const boundLabel = (b) => ({ exact: "exact", upper: "upper bound", lower: "lower bound" }[b] || b);
+  const expectedCostLine = (tree) => {
+    if (!tree) return '<span class="meta">unknown</span>';
+    const cost = tree.root_expected_cost;
+    const bound = tree.root_bound ? ` <span class="meta">(${boundLabel(tree.root_bound)})</span>` : "";
+    return cost != null && Number.isFinite(cost) ? `<b>${fmtEx(cost)}</b>${bound}` : `<span class="meta">unknown</span>${bound}`;
+  };
+  const adviceKindClass = (k) => ({ stop: "red", recover: "orange", restart: "gold", continue: "green" }[k] || "blue");
+
+  const expectedCostHtml = available.length ? `
+    <div class="flow-expected-cost">
+      <span>Expected cost to finish</span> ${expectedCostLine(treeData)}
+    </div>` : "";
+  const adviceHtml = available.length && adviceList.length ? `
+    <div class="flow-advice" role="region" aria-label="Crafting advice">
+      ${adviceList.map((a) => `<div class="verdict ${adviceKindClass(a.kind)}">
+        <div class="verdict-title">${capitalise(a.kind)}</div>
+        <div class="what-why">${escapeHtml(a.reason)}</div>
+      </div>`).join("")}
+    </div>` : "";
+
   const unavailableHtml = unavailable.length ? `
     <details class="flow-unavailable"${advanced ? " open" : ""}>
       <summary>${unavailable.length} ${unavailable.length === 1 ? "action isn't" : "actions aren't"} available on this item</summary>
@@ -725,7 +811,7 @@ async function renderTree() {
       <div class="what-why">No supported currency can change this item now. The reasons are listed below.</div>
     </div>`;
 
-  canvas.innerHTML = currentHtml + doneHtml + `<div class="flow-actions">${available.map(rowHtml).join("")}</div>` + unavailableHtml;
+  canvas.innerHTML = currentHtml + expectedCostHtml + adviceHtml + doneHtml + `<div class="flow-actions">${available.map(rowHtml).join("")}</div>` + unavailableHtml;
 
   canvas.querySelectorAll(".flow-head").forEach((head) => {
     head.addEventListener("click", () => {
@@ -745,6 +831,22 @@ async function renderTree() {
   canvas.querySelectorAll("button[data-show-all]").forEach((btn) => {
     btn.addEventListener("click", () => { flowAll.add(btn.dataset.showAll); renderTree(); });
   });
+}
+
+// Engine item input for the markov solver: mods as it expects them, with
+// tierDisplay 1-based from best (fractured/desecrated flags carried over).
+function entryForSolve(item) {
+  const mod = (m) => ({
+    modId: m.modId,
+    tierDisplay: m.tierDisplay ?? m.tier ?? 1,
+    ...(m.fractured ? { fractured: true } : {}),
+    ...(m.desecrated ? { desecrated: true } : {}),
+  });
+  return {
+    baseId: item.baseId, level: item.level, rarity: item.rarity,
+    prefixes: (item.prefixes || []).map(mod),
+    suffixes: (item.suffixes || []).map(mod),
+  };
 }
 
 async function openTargetPickerModal(actionId) {
@@ -785,9 +887,12 @@ function recordOutcome(actionId, idx) {
   const { row, res } = flowResults.get(actionId);
   const o = res.outcomes[idx];
   if (res.kind === "marginal") { openAlchemyModal(row, res, o); return; }
-  if (!o.add) { applyStep(row, { remove: o.remove.modId }); return; }
+  // Remember the confirmed outcome so the next tree render asks the server to
+  // re-apply stop/recover/restart advice from the real resulting item.
+  const take = (applyChosen) => { state.craft.pendingConfirm = { outcome: o }; applyChosen(); };
+  if (!o.add) { take(() => applyStep(row, { remove: o.remove.modId })); return; }
   const chosen = (t) => ({ add: { modId: o.add.modId, tierName: t.tierName }, ...(o.remove ? { remove: o.remove.modId } : {}) });
-  if (o.tiers.length === 1) { applyStep(row, chosen(o.tiers[0])); return; }
+  if (o.tiers.length === 1) { take(() => applyStep(row, chosen(o.tiers[0]))); return; }
 
   openModal(`<h2 id="modal-title">Which tier did you get?</h2>`, `
       <p class="what-why">You used <b>${escapeHtml(row.label)}</b> and got <b>${escapeHtml(o.label)}</b>. Pick the tier on the item (Ctrl+Alt+C in game shows it).</p>
@@ -824,6 +929,7 @@ function openAlchemyModal(row, res, first) {
       return { modId, tierName };
     });
     closeModal();
+    state.craft.pendingConfirm = { outcome: {} }; // alchemy adds mods, never removes one
     applyStep(row, { adds });
   });
 }

@@ -194,6 +194,19 @@
             <textarea class="input" id="craft-paste" placeholder="Hover the item in game, press Ctrl+C, paste here. Its base, item level and mods replace the fields above."></textarea>
           </div>
 
+          <div class="field-row">
+            <div class="field">
+              <label for="craft-base-cost">Base item cost (ex, optional)</label>
+              <input class="input" type="number" id="craft-base-cost" min="0" step="any" placeholder="optional">
+              <p class="card-hint">Used for "restart" advice: finish cheaper than a new base.</p>
+            </div>
+            <div class="field">
+              <label for="craft-item-value">Item value (ex, optional)</label>
+              <input class="input" type="number" id="craft-item-value" min="0" step="any" placeholder="optional">
+              <p class="card-hint">Used for "stop" advice: finish cheaper than the item is worth.</p>
+            </div>
+          </div>
+
           <h3 class="card-subtitle">Your character <span class="optional">optional</span></h3>
           <div class="field-row">
             <div class="field">
