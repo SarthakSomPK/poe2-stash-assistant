@@ -1,25 +1,24 @@
-# Status (2026-12-21)
+# Status (2026-12-23)
 
 ## Focus
-Resolving PR #7 so Phase 7b (optional PoB calculations via LuaJIT, off by default) merges onto `claude/ui-redesign`. This branch combines Phase 0 foundation, Phase 1 POE2_HTC browser engine, Phase 2 item store, Phase 3 profile store + PoB/pobb.in import, and Phase 7b PoB calcs.
+Completing Phase 6 (four-panel crafting workstation) on `claude/phase-6-workstation`, branched from Phase 5 HEAD (`ebf9d83`). Phase 5 (decision tree + stop/recover/restart advice) is done: `app/builds/decision_tree.py`, `app/builds/advice.py`, `app/builds/routes.py`, tests (128 passing), endpoints smoke-tested live. Phase 6 UI is done and verified: four-panel grid in `static/index.html`, layout tokens in `static/style.css`, tree renderer split across panels with mod-database search, pan/zoom (drag, Ctrl+wheel, arrows, 0 reset, toolbar buttons), advice banner and expected cost in panel-stats. `python -m pytest -q`: 128 passed. `node --check static/app.js`: clean. Live `python run.py` smoke: `/`, both crafting endpoints, `/app.js` and `/index.html` all return 200.
 
-## Phase 3 (stacked on Phase 0)
-Done: profile store (`app/profile.py`), PoB/pobb.in import (`app/builds/`), routes `GET/PUT /api/profile` and `POST /api/builds/import`, the "Your character" card (`static/profile.js`), tests (`tests/test_builds.py`). `window.profileStore = {get(), onChange(fn)}` available to later phases.
-- Custom builds store target mods per slot in `build.targets`; `items` stays empty. Phase 4 reads `targets`.
-- `POST /api/builds/recommend` does not exist yet (Phase 7a).
-- Passive node names unsupported (needs passive tree data). Recalculated offensive/defensive stats via optional Phase 7b LuaJIT calculations (off by default).
+## Phase 5 (done, on `claude/phase-5-decision-tree`, PR #10 open stacked on `claude/ui-redesign`)
+- `app/builds/decision_tree.py`, `app/builds/advice.py`, refactored `app/builds/routes.py` (`/api/crafting/decision-tree`, `/api/crafting/confirm`).
+- `static/app.js`: renderTree runs the engine markov solve, posts to both endpoints, renders tree + advice + expected cost; pendingConfirm flow.
+- `static/index.html` / `static/style.css`: four-panel craft-grid shell.
+- `tests/test_decision_tree.py`, `tests/test_advice.py`. All 128 tests pass; endpoints smoke-tested via Flask test client and a running server.
 
-## Phase 1 / Phase 2 (on `claude/ui-redesign`)
-Phase 1: POE2_HTC vendored at `vendor/poe2htc`; `engine/` facade/validator/worker bundled by esbuild into `static/engine/`; Python crafting engine removed; crafting tab runs on the worker.
-Phase 2: item store with undo/redo/reset wired into the inspector, history and tree panels (`static/store.js`).
+## Phase 6 (done, on `claude/phase-6-workstation`, not yet committed)
+- `static/index.html`: craft-tab is `.craft-grid` — panel-item + panel-advisor row 1, panel-tree row 2 full width, panel-stats row 3 full width. Tree toolbar (zoom in/out/reset), mod-db search input, advisor banner, expected cost, budget tracker, history list.
+- `static/style.css`: .craft-grid, .tree-viewport/.tree-surface pan/zoom layering, .expected-cost, .mod-db-result / .mod-db-empty tokens; no hardcoded colours, WCAG AA via existing tokens.
+- `static/app.js`: renderTree writes to tree-canvas / advisor-banner / expected-cost; renderModDbResults() searches engine eligibleMods (tiers, weights, blocked reasons from pinned data, nothing estimated); bindTreePanZoom() — drag pan, Ctrl+wheel zoom toward pointer, arrow keys pan, `0` resets, toolbar buttons wired.
+- Still to do: commit `static/{app.js,index.html,style.css}`, push `claude/phase-6-workstation`, open PR stacked on `claude/ui-redesign`.
 
 ## Blockers
 - AGPL-3.0 consent from the repo owner before Phase 0 merges (ADR 0001).
 - PR #2 (UI redesign) not yet merged into `main`; all phase branches stack on `claude/ui-redesign`.
 
 ## Next steps
-1. Finish PR #7 conflict resolution; `python -m pytest -q` green.
-2. Push to `claude/phase-7b-pob-calcs` so PR #7 becomes mergeable.
-3. Owner confirms AGPL; merge Phase 0 into `claude/ui-redesign`; then PR #7 into `claude/ui-redesign`.
-
-Full plan: `docs/plan.md`. Audit: `docs/audit-2026-12.md`.
+1. Commit Phase 6, push `claude/phase-6-workstation`, open PR stacked on `claude/ui-redesign`.
+2. Then Phase 7 per `docs/plan.md`. Full plan: `docs/plan.md`. Audit: `docs/audit-2026-12.md`.

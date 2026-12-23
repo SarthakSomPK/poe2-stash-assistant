@@ -167,112 +167,121 @@
   <!-- ===================== CRAFTING WORKSTATION TAB ===================== -->
   <section id="craft-tab" class="tab-panel" role="tabpanel">
     <div class="craft-grid">
-      <aside class="craft-side">
-        <div class="card">
-          <h2 class="card-title">Item to craft</h2>
-          <div class="field">
-            <label for="base-type-search">Base type</label>
-            <input class="input" type="text" id="base-type-search" list="base-type-list" placeholder="Start typing, e.g. Gilded Hauberk" autocomplete="off">
-            <datalist id="base-type-list"></datalist>
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="craft-ilvl">Item level</label>
-              <input class="input" type="number" id="craft-ilvl" value="82" min="1" max="100">
-            </div>
-            <div class="field">
-              <label for="craft-rarity">Starting rarity</label>
-              <select class="input" id="craft-rarity">
-                <option value="Normal">Normal</option>
-                <option value="Magic">Magic</option>
-                <option value="Rare">Rare</option>
-              </select>
-            </div>
-          </div>
-          <div class="field">
-            <label for="craft-paste">Or paste an item to continue crafting it <span class="optional">optional</span></label>
-            <textarea class="input" id="craft-paste" placeholder="Hover the item in game, press Ctrl+C, paste here. Its base, item level and mods replace the fields above."></textarea>
-          </div>
-
-          <div class="field-row">
-            <div class="field">
-              <label for="craft-base-cost">Base item cost (ex, optional)</label>
-              <input class="input" type="number" id="craft-base-cost" min="0" step="any" placeholder="optional">
-              <p class="card-hint">Used for "restart" advice: finish cheaper than a new base.</p>
-            </div>
-            <div class="field">
-              <label for="craft-item-value">Item value (ex, optional)</label>
-              <input class="input" type="number" id="craft-item-value" min="0" step="any" placeholder="optional">
-              <p class="card-hint">Used for "stop" advice: finish cheaper than the item is worth.</p>
-            </div>
-          </div>
-
-          <h3 class="card-subtitle">Your character <span class="optional">optional</span></h3>
-          <div class="field-row">
-            <div class="field">
-              <label for="char-class">Class</label>
-              <select class="input" id="char-class"></select>
-            </div>
-            <div class="field">
-              <label for="char-ascendancy">Ascendancy</label>
-              <select class="input" id="char-ascendancy"></select>
-            </div>
-          </div>
-          <div class="field">
-            <label for="current-item-text">Item you have equipped in this slot</label>
-            <textarea class="input" id="current-item-text" placeholder="Hover the item in game, press Ctrl+C, paste here"></textarea>
-          </div>
-          <button type="button" class="btn btn--primary btn--block" id="start-session-btn">Start crafting</button>
+      <!-- Item: base, level, rarity, paste, start, and the current simulated item -->
+      <div class="card panel-item" aria-labelledby="panel-item-title">
+        <h2 class="card-title" id="panel-item-title">Item</h2>
+        <div class="field">
+          <label for="base-type-search">Base type</label>
+          <input class="input" type="text" id="base-type-search" list="base-type-list" placeholder="Start typing, e.g. Gilded Hauberk" autocomplete="off">
+          <datalist id="base-type-list"></datalist>
         </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h2 class="card-title">Inspector</h2>
-            <div class="inspector-controls" role="group" aria-label="Simulation history">
-              <button type="button" class="btn btn--small" id="undo-btn" disabled>Undo</button>
-              <button type="button" class="btn btn--small" id="redo-btn" disabled>Redo</button>
-              <button type="button" class="btn btn--small" id="reset-btn" disabled>Reset</button>
-            </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="craft-ilvl">Item level</label>
+            <input class="input" type="number" id="craft-ilvl" value="82" min="1" max="100">
+          </div>
+          <div class="field">
+            <label for="craft-rarity">Starting rarity</label>
+            <select class="input" id="craft-rarity">
+              <option value="Normal">Normal</option>
+              <option value="Magic">Magic</option>
+              <option value="Rare">Rare</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="craft-paste">Or paste an item to continue crafting it <span class="optional">optional</span></label>
+          <textarea class="input" id="craft-paste" placeholder="Hover the item in game, press Ctrl+C, paste here. Its base, item level and mods replace the fields above."></textarea>
+        </div>
+        <h3 class="card-subtitle">Your character <span class="optional">optional</span></h3>
+        <div class="field-row">
+          <div class="field">
+            <label for="char-class">Class</label>
+            <select class="input" id="char-class"></select>
+          </div>
+          <div class="field">
+            <label for="char-ascendancy">Ascendancy</label>
+            <select class="input" id="char-ascendancy"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="current-item-text">Item you have equipped in this slot</label>
+          <textarea class="input" id="current-item-text" placeholder="Hover the item in game, press Ctrl+C, paste here"></textarea>
+        </div>
+        <button type="button" class="btn btn--primary btn--block" id="start-session-btn">Start crafting</button>
+        <div class="inspector" id="inspector">
+          <div class="inspector-controls" role="group" aria-label="Simulation history">
+            <button type="button" class="btn btn--small" id="undo-btn" disabled>Undo</button>
+            <button type="button" class="btn btn--small" id="redo-btn" disabled>Redo</button>
+            <button type="button" class="btn btn--small" id="reset-btn" disabled>Reset</button>
           </div>
           <div class="inspector-error" id="inspector-error" role="alert" hidden></div>
           <div class="inspector-state" id="inspector-state">
             <div class="empty-state"><p class="empty-title">No item yet</p><p>Start a crafting session, or paste an item, and it will show up here.</p></div>
           </div>
         </div>
+      </div>
 
-        <div class="card">
-          <h2 class="card-title">Guidance</h2>
-          <div class="segmented mode-toggle" role="group" aria-label="Guidance mode">
-            <button type="button" id="mode-guided" class="active">Step by step</button>
-            <button type="button" id="mode-advanced">Advanced</button>
+      <!-- Advisor: guidance mode, stop/recover/restart advice, targets, mod database search -->
+      <div class="card panel-advisor" aria-labelledby="panel-advisor-title">
+        <h2 class="card-title" id="panel-advisor-title">Advisor</h2>
+        <div class="segmented mode-toggle" role="group" aria-label="Guidance mode">
+          <button type="button" id="mode-guided" class="active">Step by step</button>
+          <button type="button" id="mode-advanced">Advanced</button>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="craft-base-cost">Base item cost (ex, optional)</label>
+            <input class="input" type="number" id="craft-base-cost" min="0" step="any" placeholder="optional">
+            <p class="card-hint">Used for "restart" advice: finish cheaper than a new base.</p>
+          </div>
+          <div class="field">
+            <label for="craft-item-value">Item value (ex, optional)</label>
+            <input class="input" type="number" id="craft-item-value" min="0" step="any" placeholder="optional">
+            <p class="card-hint">Used for "stop" advice: finish cheaper than the item is worth.</p>
           </div>
         </div>
-
-        <div class="card">
-          <h2 class="card-title">Steps taken</h2>
-          <div class="history-list" id="history-list"></div>
+        <div id="advisor-banner"></div>
+        <div class="field">
+          <label for="mod-db-search">Mod database <span class="optional">optional</span></label>
+          <input class="input" type="search" id="mod-db-search" placeholder="Search modifiers you can add to this item...">
+          <p class="card-hint">Tiers, weights and blocked reasons come from the engine's pinned data — nothing is estimated.</p>
         </div>
-      </aside>
+        <div id="mod-db-results"></div>
+      </div>
 
-      <div class="craft-main">
+      <!-- Tree: the decision tree, pan/zoom -->
+      <div class="card panel-tree" aria-labelledby="panel-tree-title">
+        <h2 class="card-title" id="panel-tree-title">Decision tree</h2>
+        <p class="card-hint">Drag to pan; Ctrl+wheel or +/- to zoom; arrows pan; 0 resets. Odds, costs and expected cost come from POE2_HTC.</p>
+        <div class="tree-toolbar" role="group" aria-label="Tree zoom">
+          <button type="button" class="btn btn--small" id="tree-zoom-in">Zoom in</button>
+          <button type="button" class="btn btn--small" id="tree-zoom-out">Zoom out</button>
+          <button type="button" class="btn btn--small" id="tree-zoom-reset">Reset view</button>
+        </div>
+        <div class="tree-viewport" id="tree-viewport" tabindex="0" role="region" aria-label="Crafting decision tree">
+          <div class="tree-surface" id="tree-surface">
+            <div class="flow-root" id="tree-canvas">
+              <div class="empty-state">
+                <p class="empty-title">No crafting session yet</p>
+                <p>Choose a base type and press Start crafting to see your options and their odds.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats: budget, expected cost, steps taken, engine data -->
+      <div class="card panel-stats" aria-labelledby="panel-stats-title">
+        <h2 class="card-title" id="panel-stats-title">Stats</h2>
         <div class="budget-tracker">
           <span class="budget-label">Spent so far</span>
           <span class="budget-amount num" id="budget-amount">0 ex</span>
         </div>
         <p class="card-hint" id="engine-info"></p>
-
-        <div class="card">
-          <div class="card-head">
-            <h2 class="card-title">Next step</h2>
-            <p class="card-hint">Open an action to see its odds. When you've used the currency, pick the outcome you got.</p>
-          </div>
-          <div class="flow-root" id="tree-canvas">
-            <div class="empty-state">
-              <p class="empty-title">No crafting session yet</p>
-              <p>Choose a base type and press Start crafting to see your options and their odds.</p>
-            </div>
-          </div>
-        </div>
+        <div id="expected-cost" class="expected-cost"></div>
+        <h3 class="card-subtitle">Steps taken</h3>
+        <div class="history-list" id="history-list"></div>
       </div>
     </div>
   </section>

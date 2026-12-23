@@ -787,10 +787,6 @@ async function renderTree() {
   };
   const adviceKindClass = (k) => ({ stop: "red", recover: "orange", restart: "gold", continue: "green" }[k] || "blue");
 
-  const expectedCostHtml = available.length ? `
-    <div class="flow-expected-cost">
-      <span>Expected cost to finish</span> ${expectedCostLine(treeData)}
-    </div>` : "";
   const adviceHtml = available.length && adviceList.length ? `
     <div class="flow-advice" role="region" aria-label="Crafting advice">
       ${adviceList.map((a) => `<div class="verdict ${adviceKindClass(a.kind)}">
@@ -811,7 +807,13 @@ async function renderTree() {
       <div class="what-why">No supported currency can change this item now. The reasons are listed below.</div>
     </div>`;
 
-  canvas.innerHTML = currentHtml + expectedCostHtml + adviceHtml + doneHtml + `<div class="flow-actions">${available.map(rowHtml).join("")}</div>` + unavailableHtml;
+  el("tree-canvas").innerHTML = currentHtml + doneHtml + `<div class="flow-actions">${available.map(rowHtml).join("")}</div>` + unavailableHtml;
+  el("advisor-banner").innerHTML = adviceHtml;
+  el("expected-cost").innerHTML = available.length
+    ? `<div class="expected-cost">Expected cost to finish ${expectedCostLine(treeData)}</div>`
+    : "";
+
+  renderModDbResults();
 
   canvas.querySelectorAll(".flow-head").forEach((head) => {
     head.addEventListener("click", () => {
@@ -832,6 +834,94 @@ async function renderTree() {
     btn.addEventListener("click", () => { flowAll.add(btn.dataset.showAll); renderTree(); });
   });
 }
+
+async function renderModDbResults() {
+  const q = el("mod-db-search").value.trim();
+  const out = el("mod-db-results");
+  if (!q) { out.innerHTML = ""; return; }
+  try {
+    const res = await (await craftEngine()).eligibleMods(storeInstance.state.simulated, {});
+    const hits = res.mods
+      .filter((m) => !m.blocked && m.text.toLowerCase().includes(q.toLowerCase()))
+      .slice(0, 20);
+    if (hits.length) {
+      out.innerHTML = hits.map((m) => `
+        <div class="mod-db-result">
+          <span class="mod-db-text">${escapeHtml(m.text)}</span>
+          <span class="mod-db-meta">tier ${m.tier}${m.fractured ? ", fractured" : ""}${m.desecrated ? ", desecrated" : ""}</span>
+        </div>`).join("");
+    } else {
+      out.innerHTML = `<p class="mod-db-empty">No mods match “${escapeHtml(q)}”.</p>`;
+    }
+  } catch (e) {
+    out.innerHTML = `<p class="mod-db-empty">Mod database unavailable.</p>`;
+  }
+}
+
+// Pan / zoom on the tree viewport. The viewport element outlives each
+// render (only tree-canvas is redrawn), so bind once.
+(function bindTreePanZoom() {
+  const viewport = el("tree-viewport");
+  const surface = el("tree-surface");
+  let panX = 0, panY = 0, scale = 1;
+
+  function applyTransform() {
+    surface.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+  }
+
+  let dragging = false, startX = 0, startY = 0, panStartX = 0, panStartY = 0;
+
+  viewport.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.target.closest("button, input, a")) return;
+    dragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    panStartX = panX;
+    panStartY = panY;
+    viewport.style.cursor = "grabbing";
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    panX = panStartX + (e.clientX - startX);
+    panY = panStartY + (e.clientY - startY);
+    applyTransform();
+  });
+  window.addEventListener("mouseup", () => {
+    dragging = false;
+    viewport.style.cursor = "";
+  });
+  viewport.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const rect = viewport.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const delta = -Math.sign(e.deltaY) * 0.1;
+    const newScale = Math.min(2, Math.max(0.5, scale + delta));
+    if (newScale === scale) return;
+    panX = mx - (mx - panX) * (newScale / scale);
+    panY = my - (my - panY) * (newScale / scale);
+    scale = newScale;
+    applyTransform();
+  }, { passive: false });
+  viewport.addEventListener("keydown", (e) => {
+    const step = 20 / scale;
+    if (e.key === "ArrowLeft") panX -= step;
+    else if (e.key === "ArrowRight") panX += step;
+    else if (e.key === "ArrowUp") panY -= step;
+    else if (e.key === "ArrowDown") panY += step;
+    else if (e.key === "0") { panX = 0; panY = 0; scale = 1; }
+    else return;
+    e.preventDefault();
+    applyTransform();
+  });
+
+  el("tree-zoom-in").addEventListener("click", () => { scale = Math.min(2, scale + 0.25); applyTransform(); });
+  el("tree-zoom-out").addEventListener("click", () => { scale = Math.max(0.5, scale - 0.25); applyTransform(); });
+  el("tree-zoom-reset").addEventListener("click", () => { panX = 0; panY = 0; scale = 1; applyTransform(); });
+
+  el("mod-db-search").addEventListener("input", renderModDbResults);
+})();
 
 // Engine item input for the markov solver: mods as it expects them, with
 // tierDisplay 1-based from best (fractured/desecrated flags carried over).

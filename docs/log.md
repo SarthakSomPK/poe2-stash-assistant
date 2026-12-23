@@ -1,5 +1,13 @@
 # Log
 
+## 2026-12-23
+- Phase 6: four-panel crafting workstation (item / tree / advisor / stats) on branch `claude/phase-6-workstation` (from Phase 5 HEAD ebf9d83).
+  - static/index.html: .craft-grid four-panel layout; tree toolbar, mod-db search, advisor banner, expected cost, budget tracker, history list.
+  - static/style.css: .craft-grid, .tree-viewport/.tree-surface pan/zoom, .expected-cost, .mod-db-result / .mod-db-empty using design tokens only.
+  - static/app.js: renderTree paints tree-canvas / advisor-banner / expected-cost; renderModDbResults() queries engine eligibleMods (pinned data only); bindTreePanZoom() drag pan, Ctrl+wheel zoom toward pointer, arrow keys, `0` reset, toolbar buttons.
+  - Verified: python -m pytest -q 128 passed; node --check static/app.js clean; live python run.py smoke — /, /api/crafting/decision-tree, /api/crafting/confirm, /app.js, /index.html all 200.
+- Not yet: commit, push to claude/phase-6-workstation, open PR stacked on claude/ui-redesign.
+
 ## 2026-12-20
 - Phase 7b: optional PoB calculations via LuaJIT (DPS, life, resists), off by default; app works without LuaJIT.
   - app/builds/calcs.py: feature flag (POE2_ASSISTANT_POB_CALCS), LuaJIT/PoB discovery, calculate() over LuaJIT, marker-line output parsing.
