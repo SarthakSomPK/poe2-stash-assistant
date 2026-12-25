@@ -27,8 +27,11 @@ def _user_data_dir() -> Path:
 
 
 # From source, keep the cache in the repo (.cache/) as before; when frozen
-# the install dir may be read-only, so use the per-user data dir.
-CACHE_DIR = _user_data_dir() if FROZEN else ROOT_DIR / ".cache"
+# the install dir may be read-only, so use the per-user data dir. An explicit
+# POE2_ASSISTANT_DATA_DIR wins in both cases (tests and trial runs use it to
+# stay away from the real profile, targets and build library).
+_DATA_DIR_SET = bool(os.environ.get("POE2_ASSISTANT_DATA_DIR"))
+CACHE_DIR = _user_data_dir() if FROZEN or _DATA_DIR_SET else ROOT_DIR / ".cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 CACHE_DB_PATH = CACHE_DIR / "cache.sqlite3"
