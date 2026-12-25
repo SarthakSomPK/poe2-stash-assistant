@@ -29,9 +29,18 @@ def _first_number(text: str) -> Optional[float]:
     return float(match.group()) if match else None
 
 
+_NO_RATE = "The chaos exchange rate is unavailable from poe.ninja, so the value is unknown."
+
+
+def _no_rate(source: str) -> PriceEstimate:
+    return PriceEstimate(source=source, confidence="uncertain", notes=[_NO_RATE])
+
+
 def price_from_listing(item: Item, price_index: PriceIndex) -> Optional[PriceEstimate]:
     if item.listed_price_amount is None or not item.listed_price_currency:
         return None
+    if not price_index.chaos_per_primary:
+        return _no_rate("listed_price")
     currency_info = price_index.lookup_currency(item.listed_price_currency)
     if currency_info is None:
         return PriceEstimate(
@@ -57,6 +66,8 @@ def price_from_listing(item: Item, price_index: PriceIndex) -> Optional[PriceEst
 def price_currency_or_stackable(item: Item, price_index: PriceIndex) -> Optional[PriceEstimate]:
     if item.rarity.lower() != "currency" and item.stack_size is None:
         return None
+    if not price_index.chaos_per_primary:
+        return _no_rate("none")
     info = price_index.lookup_currency(item.name or item.type_line)
     if info is None:
         return None
@@ -83,6 +94,8 @@ def price_unique(item: Item, price_index: PriceIndex) -> Optional[PriceEstimate]
             notes=["Not found in poe.ninja's current unique-item overview (may be too new, too rare to have listings, or a variant poe.ninja doesn't separate)."],
         )
     chaos_value = price_index.to_chaos(info["primary_value"])
+    if chaos_value is None:
+        return _no_rate("none")
     return PriceEstimate(
         chaos_value=chaos_value,
         divine_value=round(chaos_value / price_index.chaos_per_primary, 3) if price_index.chaos_per_primary else None,
@@ -146,6 +159,9 @@ def price_rare_via_comparables(
     except TradeApiError as exc:
         return PriceEstimate(source="trade_comparables", confidence="low", comparable_ids=sample_ids, notes=[f"Found {total} comparables but couldn't fetch prices: {exc}"])
 
+    if not price_index.chaos_per_primary:
+        return _no_rate("trade_comparables")
+
     chaos_prices = []
     for entry in fetched:
         price = (entry.get("listing") or {}).get("price") or {}
@@ -155,7 +171,8 @@ def price_rare_via_comparables(
         currency_info = price_index.lookup_currency(currency)
         if currency_info is None:
             continue
-        chaos_prices.append(price_index.to_chaos(currency_info["primary_value"]) * amount)
+        chaos_each = price_index.to_chaos(currency_info["primary_value"])
+        chaos_prices.append(chaos_each * amount)
 
     if not chaos_prices:
         return PriceEstimate(

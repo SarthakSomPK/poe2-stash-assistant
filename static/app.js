@@ -1,5 +1,6 @@
 const state = {
   recommendations: [],
+  targets: {}, // slot -> {tiers: {tier: [{id, text}]}} from /api/targets
   summary: null,
   rates: { chaos_per_divine: null, chaos_per_exalted: null },
   currencyPref: "auto",
@@ -146,11 +147,13 @@ async function loadLeagues() {
       opt.textContent = l.text || l.id;
       select.appendChild(opt);
     }
+    el("cvb-league").innerHTML = select.innerHTML;
     try {
       const curResp = await fetch("/api/current-league");
       const cur = await curResp.json();
       if (cur.league) {
         select.value = cur.league;
+        el("cvb-league").value = cur.league;
         state.craft.currentLeague = cur.league;
         loadRates(cur.league);
       }
@@ -409,17 +412,19 @@ async function loadClasses() {
     const resp = await fetch("/api/classes");
     const classes = await resp.json();
     const select = el("char-class");
-    select.innerHTML = '<option value="">(none / generic)</option>' +
-      Object.keys(classes).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    const options = Object.keys(classes).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    select.innerHTML = '<option value="">(none / generic)</option>' + options;
+    el("sr-class").innerHTML = '<option value="">(none)</option>' + options;
     select.dataset.classes = JSON.stringify(classes);
     select.addEventListener("change", () => updateAscendancyOptions(classes));
     updateAscendancyOptions(classes);
+    el("sr-class").addEventListener("change", () => updateAscendancyOptions(classes, "sr-class", "sr-ascendancy"));
   } catch (e) { /* non-fatal */ }
 }
 
-function updateAscendancyOptions(classes) {
-  const className = el("char-class").value;
-  const ascSelect = el("char-ascendancy");
+function updateAscendancyOptions(classes, classId = "char-class", ascId = "char-ascendancy") {
+  const className = el(classId).value;
+  const ascSelect = el(ascId);
   const info = classes[className];
   ascSelect.innerHTML = '<option value="">(none yet)</option>' +
     (info ? info.ascendancies.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("") : "");
@@ -459,9 +464,17 @@ let storeModule = null;
 let storeInstance = null;
 let storeReady = null;
 
+// The panels' pure decisions (static/craft-view.js), loaded the same way as the store.
+let craftView = null;
+let fmtEx, fmtPct, capitalise;
+const craftViewReady = import("/craft-view.js").then((m) => {
+  craftView = m;
+  ({ fmtEx, fmtPct, capitalise } = m);
+});
+
 function craftStore() {
   if (!storeReady) {
-    storeReady = import("/store.js").then((m) => {
+    storeReady = Promise.all([import("/store.js"), craftViewReady]).then(([m]) => {
       storeModule = m;
       storeInstance = m.createStore({ storage: window.localStorage });
       storeInstance.subscribe(onStoreChange);
@@ -488,11 +501,7 @@ async function initCraftStore() {
   } catch (e) { /* the store won't load: panels keep their empty states */ }
 }
 
-const fmtEx = (n) => `${n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)} ex`;
 const costText = (cost) => (cost && cost.priced ? fmtEx(cost.amount) : "price unknown");
-const fmtPct = (p) => (p >= 0.1 ? `${(p * 100).toFixed(1)}%` : p >= 0.001 ? `${(p * 100).toFixed(2)}%` : p > 0 ? "<0.1%" : "0%");
-const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
 let baseTypeSearchTimer = null;
 el("base-type-search").addEventListener("input", () => {
   clearTimeout(baseTypeSearchTimer);
@@ -510,10 +519,20 @@ document.querySelectorAll(".mode-toggle button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".mode-toggle button").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    state.craft.mode = btn.id === "mode-advanced" ? "advanced" : "guided";
+    state.craft.mode = craftView.modeFromButton(btn.id);
     renderTree();
   });
 });
+
+const costInput = (id, key) => {
+  const input = el(id);
+  input.addEventListener("input", () => {
+    state.craft[key] = input.value === "" ? null : Number(input.value) || null;
+    renderTree();
+  });
+};
+costInput("craft-base-cost", "baseCost");
+costInput("craft-item-value", "itemValue");
 
 el("start-session-btn").addEventListener("click", startCraftingSession);
 
@@ -597,28 +616,10 @@ function stateTags(v) {
 
 const flowOpen = new Map(); // action id -> open?
 const flowAll = new Set(); // action ids showing every outcome in guided mode
+let renderId = 0; // guards against a stale render overwriting a newer one
+let solveRun = null; // the in-flight markov solve, if any
+const solveCache = new Map(); // JSON item state -> markov result (bounded below)
 let flowResults = new Map(); // action id -> { row, res } from the last render
-const GUIDED_OUTCOMES = 12;
-
-const tierRange = (o) => {
-  if (!o.tiers || !o.tiers.length) return "";
-  const best = o.tiers[0].display;
-  const worst = o.tiers[o.tiers.length - 1].display;
-  return best === worst ? `Tier ${best}` : `Tiers ${best} to ${worst}`;
-};
-
-function outcomeDesc(o, advanced) {
-  if (!o.tiers || !o.tiers.length) return "";
-  if (!advanced) return tierRange(o);
-  return o.tiers.map((t) => `T${t.display} ${t.values}${t.probability != null && o.kind === "exclusive" ? ` ${fmtPct(t.probability)}` : ""}`).join(" · ");
-}
-
-function outcomeClass(o, targeted) {
-  if (targeted) return "outcome-ideal";
-  if (o.remove && !o.add) return "outcome-removed";
-  return "outcome-other";
-}
-
 async function renderTree() {
   const canvas = el("tree-canvas");
   await craftStore();
@@ -645,6 +646,58 @@ async function renderTree() {
   flowResults = new Map(rows.map((r, i) => [r.id, { row: r, res: results[i] }]));
   const advanced = state.craft.mode === "advanced";
 
+  const pending = state.craft.pendingConfirm;
+  state.craft.pendingConfirm = null;
+
+  // The player's aim-for targets, as the engine's target input expects them.
+  const targetMods = [...new Set(Object.values(state.craft.targets).map((t) => t.modId))].map(
+    (modId) => ({ modId, tierDisplay: 1 }),
+  );
+
+  // True expected cost from the engine's MDP (markov), capped so a slow solve
+  // never blocks the panel: on timeout the odds still render, cost unknown.
+  let markov = null;
+  try {
+    const stateKey = JSON.stringify(storeInstance.state.simulated);
+    if (solveCache.has(stateKey)) markov = solveCache.get(stateKey);
+    else {
+      const engine = await craftEngine();
+      solveRun?.cancel();
+      const giveUp = new Promise((res) => setTimeout(res, 8000, null));
+      solveRun = engine.solve({ req: { kind: "item", item: entryForSolve(storeInstance.state.simulated), targets: targetMods } });
+      const solved = await Promise.race([solveRun.result.then((r) => r || null), giveUp]);
+      if (solved === null) solveRun.cancel();
+      else { markov = (solved && solved.markov) || null; solveRun = null; }
+      solveCache.set(stateKey, markov);
+      if (solveCache.size > 8) solveCache.clear();
+    }
+  } catch (e) { markov = null; solveRun = null; }
+
+  const myId = ++renderId;
+  let treeData = null;
+  let adviceList = [];
+  try {
+    const body = {
+      state: storeInstance.state.simulated,
+      actions: rows,
+      outcomes: results,
+      solveResult: markov ? { markov } : {},
+      targets: targetMods.map((t) => t.modId),
+      base_cost: state.craft.baseCost,
+      item_value: state.craft.itemValue,
+    };
+    if (pending) body.last_outcome = pending.outcome;
+    const resp = await fetch(pending ? "/api/crafting/confirm" : "/api/crafting/decision-tree", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (myId !== renderId) return;
+    if (!resp.ok) throw new Error(`server responded ${resp.status}`);
+    const data = await resp.json();
+    if (myId !== renderId) return;
+    treeData = data.tree;
+    adviceList = data.advice || [];
+  } catch (e) { /* non-fatal: odds still render, expected cost shows unknown */ }
+
   const modLine = (m, side) => `<li>${escapeHtml(m.text)} <span class="meta">${side}, tier ${m.tier}${m.fractured ? ", fractured" : ""}${m.desecrated ? ", desecrated" : ""}</span></li>`;
   const currentHtml = `
     <div class="flow-current">
@@ -657,7 +710,6 @@ async function renderTree() {
     ${view.prefixes.length + view.suffixes.length ? `<ul class="flow-mods">${view.prefixes.map((m) => modLine(m, "prefix")).join("")}${view.suffixes.map((m) => modLine(m, "suffix")).join("")}</ul>` : ""}`;
 
   const available = rows.filter((r) => r.available);
-  const unavailable = rows.filter((r) => !r.available);
 
   const rowHtml = (r) => {
     const { res } = flowResults.get(r.id);
@@ -669,26 +721,24 @@ async function renderTree() {
 
     const oddsHtml = exclusive
       ? `<div class="odds" role="img" aria-label="${escapeHtml(res.outcomes.slice(0, 20).map((o) => `${o.label} ${fmtPct(o.probability)}`).join(", "))}">
-          ${res.outcomes.map((o) => `<span class="odds-seg ${outcomeClass(o, !!target)}" style="flex-grow:${o.probability}" title="${escapeHtml(o.label)}: ${fmtPct(o.probability)}"></span>`).join("")}
+          ${res.outcomes.map((o) => `<span class="odds-seg ${craftView.outcomeClass(o, !!target)}" style="flex-grow:${o.probability}" title="${escapeHtml(o.label)}: ${fmtPct(o.probability)}"></span>`).join("")}
           ${target && res.total < 1 ? `<span class="odds-seg outcome-filler" style="flex-grow:${1 - res.total}" title="Something else: ${fmtPct(1 - res.total)}"></span>` : ""}
         </div>`
       : res.available ? "" : `<div class="odds-missing">${escapeHtml(res.reason)}</div>`;
 
-    const shown = advanced || flowAll.has(r.id) ? res.outcomes : res.outcomes.slice(0, GUIDED_OUTCOMES);
-    const outcomesHtml = shown.map((o, i) => {
-      const clickable = !!(o.add || o.remove);
-      const pct = o.kind === "choice" ? "Your pick" : fmtPct(o.probability);
+    const list = craftView.outcomeList(res, { advanced, showAll: flowAll.has(r.id), targeted: !!target });
+    const outcomesHtml = list.outcomes.map((o, i) => {
       const inner = `
-        <span class="outcome-pct">${pct}</span>
+        <span class="outcome-pct">${o.pct}</span>
         <span class="outcome-label">${escapeHtml(o.label)}</span>
-        <span class="outcome-desc">${escapeHtml(outcomeDesc(o, advanced))}${o.kind === "marginal" ? " (chance it's among the 4)" : ""}</span>
-        ${clickable ? '<span class="outcome-cta">I got this</span>' : ""}`;
-      return clickable
-        ? `<button type="button" class="outcome ${outcomeClass(o, !!target)}" data-outcome-action="${escapeHtml(r.id)}" data-outcome-idx="${i}">${inner}</button>`
-        : `<div class="outcome ${outcomeClass(o, !!target)}">${inner}</div>`;
+        <span class="outcome-desc">${escapeHtml(o.desc)}${o.note}</span>
+        ${o.clickable ? '<span class="outcome-cta">I got this</span>' : ""}`;
+      return o.clickable
+        ? `<button type="button" class="outcome ${o.cls}" data-outcome-action="${escapeHtml(r.id)}" data-outcome-idx="${i}">${inner}</button>`
+        : `<div class="outcome ${o.cls}">${inner}</div>`;
     }).join("");
-    const more = res.available && shown.length < res.outcomes.length
-      ? `<button type="button" class="btn btn--small" data-show-all="${escapeHtml(r.id)}">Show all ${res.outcomes.length} outcomes</button>` : "";
+    const more = list.moreTotal != null
+      ? `<button type="button" class="btn btn--small" data-show-all="${escapeHtml(r.id)}">Show all ${list.moreTotal} outcomes</button>` : "";
 
     const headline = target && res.available && res.kind === "exclusive"
       ? `Chance of ${escapeHtml(target.text)}: <b>${fmtPct(res.total)}</b>.`
@@ -713,10 +763,26 @@ async function renderTree() {
       </section>`;
   };
 
-  const unavailableHtml = unavailable.length ? `
-    <details class="flow-unavailable"${advanced ? " open" : ""}>
-      <summary>${unavailable.length} ${unavailable.length === 1 ? "action isn't" : "actions aren't"} available on this item</summary>
-      <ul>${unavailable.map((r) => `<li><b>${escapeHtml(r.label)}</b>: ${escapeHtml(r.reason)}</li>`).join("")}</ul>
+  const expectedCostLine = (tree) => {
+    const c = craftView.expectedCost(tree);
+    const bound = c.bound ? ` <span class="meta">(${c.bound})</span>` : "";
+    return (c.known ? `<b>${c.amount}</b>` : `<span class="meta">${c.amount}</span>`) + bound;
+  };
+
+  const cards = craftView.adviceCards(adviceList, available.length);
+  const adviceHtml = cards.length ? `
+    <div class="flow-advice" role="region" aria-label="Crafting advice">
+      ${cards.map((a) => `<div class="verdict ${a.cls}">
+        <div class="verdict-title">${a.title}</div>
+        <div class="what-why">${escapeHtml(a.reason)}</div>
+      </div>`).join("")}
+    </div>` : "";
+
+  const blocked = craftView.unavailableSummary(rows, advanced);
+  const unavailableHtml = blocked ? `
+    <details class="flow-unavailable"${blocked.open ? " open" : ""}>
+      <summary>${blocked.summary}</summary>
+      <ul>${blocked.items.map((r) => `<li><b>${escapeHtml(r.label)}</b>: ${escapeHtml(r.reason)}</li>`).join("")}</ul>
     </details>` : "";
 
   const doneHtml = available.length ? "" : `
@@ -725,7 +791,13 @@ async function renderTree() {
       <div class="what-why">No supported currency can change this item now. The reasons are listed below.</div>
     </div>`;
 
-  canvas.innerHTML = currentHtml + doneHtml + `<div class="flow-actions">${available.map(rowHtml).join("")}</div>` + unavailableHtml;
+  el("tree-canvas").innerHTML = currentHtml + doneHtml + `<div class="flow-actions">${available.map(rowHtml).join("")}</div>` + unavailableHtml;
+  el("advisor-banner").innerHTML = adviceHtml;
+  el("expected-cost").innerHTML = available.length
+    ? `<div class="expected-cost">Expected cost to finish ${expectedCostLine(treeData)}</div>`
+    : "";
+
+  renderModDbResults();
 
   canvas.querySelectorAll(".flow-head").forEach((head) => {
     head.addEventListener("click", () => {
@@ -745,6 +817,108 @@ async function renderTree() {
   canvas.querySelectorAll("button[data-show-all]").forEach((btn) => {
     btn.addEventListener("click", () => { flowAll.add(btn.dataset.showAll); renderTree(); });
   });
+}
+
+async function renderModDbResults() {
+  const q = el("mod-db-search").value.trim();
+  const out = el("mod-db-results");
+  if (!q) { out.innerHTML = ""; return; }
+  try {
+    const res = await (await craftEngine()).eligibleMods(storeInstance.state.simulated, {});
+    const hits = craftView.searchMods(res.mods, q);
+    if (hits.length) {
+      out.innerHTML = hits.map((m) => `
+        <div class="mod-db-result">
+          <span class="mod-db-text">${escapeHtml(m.text)}</span>
+          <span class="mod-db-meta">${craftView.modMeta(m)}</span>
+        </div>`).join("");
+    } else {
+      out.innerHTML = `<p class="mod-db-empty">No mods match “${escapeHtml(q)}”.</p>`;
+    }
+  } catch (e) {
+    out.innerHTML = `<p class="mod-db-empty">Mod database unavailable.</p>`;
+  }
+}
+
+// Pan / zoom on the tree viewport. The viewport element outlives each
+// render (only tree-canvas is redrawn), so bind once.
+(function bindTreePanZoom() {
+  const viewport = el("tree-viewport");
+  const surface = el("tree-surface");
+  let panX = 0, panY = 0, scale = 1;
+
+  function applyTransform() {
+    surface.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+  }
+
+  let dragging = false, startX = 0, startY = 0, panStartX = 0, panStartY = 0;
+
+  viewport.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.target.closest("button, input, a")) return;
+    dragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    panStartX = panX;
+    panStartY = panY;
+    viewport.style.cursor = "grabbing";
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    panX = panStartX + (e.clientX - startX);
+    panY = panStartY + (e.clientY - startY);
+    applyTransform();
+  });
+  window.addEventListener("mouseup", () => {
+    dragging = false;
+    viewport.style.cursor = "";
+  });
+  viewport.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const rect = viewport.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const delta = -Math.sign(e.deltaY) * 0.1;
+    const newScale = Math.min(2, Math.max(0.5, scale + delta));
+    if (newScale === scale) return;
+    panX = mx - (mx - panX) * (newScale / scale);
+    panY = my - (my - panY) * (newScale / scale);
+    scale = newScale;
+    applyTransform();
+  }, { passive: false });
+  viewport.addEventListener("keydown", (e) => {
+    const step = 20 / scale;
+    if (e.key === "ArrowLeft") panX -= step;
+    else if (e.key === "ArrowRight") panX += step;
+    else if (e.key === "ArrowUp") panY -= step;
+    else if (e.key === "ArrowDown") panY += step;
+    else if (e.key === "0") { panX = 0; panY = 0; scale = 1; }
+    else return;
+    e.preventDefault();
+    applyTransform();
+  });
+
+  el("tree-zoom-in").addEventListener("click", () => { scale = Math.min(2, scale + 0.25); applyTransform(); });
+  el("tree-zoom-out").addEventListener("click", () => { scale = Math.max(0.5, scale - 0.25); applyTransform(); });
+  el("tree-zoom-reset").addEventListener("click", () => { panX = 0; panY = 0; scale = 1; applyTransform(); });
+
+  el("mod-db-search").addEventListener("input", renderModDbResults);
+})();
+
+// Engine item input for the markov solver: mods as it expects them, with
+// tierDisplay 1-based from best (fractured/desecrated flags carried over).
+function entryForSolve(item) {
+  const mod = (m) => ({
+    modId: m.modId,
+    tierDisplay: m.tierDisplay ?? m.tier ?? 1,
+    ...(m.fractured ? { fractured: true } : {}),
+    ...(m.desecrated ? { desecrated: true } : {}),
+  });
+  return {
+    baseId: item.baseId, level: item.level, rarity: item.rarity,
+    prefixes: (item.prefixes || []).map(mod),
+    suffixes: (item.suffixes || []).map(mod),
+  };
 }
 
 async function openTargetPickerModal(actionId) {
@@ -785,9 +959,12 @@ function recordOutcome(actionId, idx) {
   const { row, res } = flowResults.get(actionId);
   const o = res.outcomes[idx];
   if (res.kind === "marginal") { openAlchemyModal(row, res, o); return; }
-  if (!o.add) { applyStep(row, { remove: o.remove.modId }); return; }
+  // Remember the confirmed outcome so the next tree render asks the server to
+  // re-apply stop/recover/restart advice from the real resulting item.
+  const take = (applyChosen) => { state.craft.pendingConfirm = { outcome: o }; applyChosen(); };
+  if (!o.add) { take(() => applyStep(row, { remove: o.remove.modId })); return; }
   const chosen = (t) => ({ add: { modId: o.add.modId, tierName: t.tierName }, ...(o.remove ? { remove: o.remove.modId } : {}) });
-  if (o.tiers.length === 1) { applyStep(row, chosen(o.tiers[0])); return; }
+  if (o.tiers.length === 1) { take(() => applyStep(row, chosen(o.tiers[0]))); return; }
 
   openModal(`<h2 id="modal-title">Which tier did you get?</h2>`, `
       <p class="what-why">You used <b>${escapeHtml(row.label)}</b> and got <b>${escapeHtml(o.label)}</b>. Pick the tier on the item (Ctrl+Alt+C in game shows it).</p>
@@ -824,6 +1001,7 @@ function openAlchemyModal(row, res, first) {
       return { modId, tierName };
     });
     closeModal();
+    state.craft.pendingConfirm = { outcome: {} }; // alchemy adds mods, never removes one
     applyStep(row, { adds });
   });
 }
@@ -925,3 +1103,255 @@ el("current-item-text").addEventListener("change", async () => {
 
 loadClasses();
 initCraftStore();
+
+// =======================================================================
+// Targets: per-slot tiered target mods, stash recommendations, craft vs buy
+// =======================================================================
+
+const SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring", "Belt", "Shield", "Weapon"];
+const TIERS = ["Mandatory", "High Priority", "Desirable", "Alternative", "Unwanted"];
+
+async function loadTargets() {
+  try {
+    const resp = await fetch("/api/targets");
+    if (resp.ok) state.targets = await resp.json();
+  } catch (e) { /* non-fatal -- target editor starts empty */ }
+  await craftViewReady;
+  renderTargetEditor();
+}
+
+// Returns the live tiers object: callers add to it, so an unsaved slot needs a real entry.
+function slotTargets(slot) {
+  return craftView.slotTiers(state.targets, slot);
+}
+
+function saveSlot(slot) {
+  return fetch(`/api/targets/${encodeURIComponent(slot)}`, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({tiers: slotTargets(slot)}),
+  }).then((r) => r.ok || r.json().then((e) => { throw new Error(e.error || "Save failed"); }));
+}
+
+function renderTargetEditor() {
+  const container = el("te-target-slots");
+  const slotSelect = el("te-slot");
+  slotSelect.innerHTML = SLOTS.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  container.innerHTML = "";
+  for (const slot of SLOTS) {
+    const tiers = slotTargets(slot);
+    let html = `<h3 class="card-subtitle">${escapeHtml(slot)}</h3>`;
+    for (const tier of TIERS) {
+      const mods = tiers[tier] || [];
+      const chips = mods.map((m) => {
+        const key = m.id || m.text;
+        return `<span class="target-mod-chip">${escapeHtml(m.text)}`
+          + `<button type="button" class="target-mod-remove" data-slot="${escapeHtml(slot)}" data-tier="${escapeHtml(tier)}" data-key="${escapeHtml(key)}">&times;</button></span>`;
+      }).join("");
+      html += `
+        <div class="target-tier">
+          <div class="target-tier-head"><span class="target-tier-label">${escapeHtml(tier)}</span></div>
+          <div class="target-tier-mods">${chips}</div>
+          <div class="field field--inline" style="margin-top:6px">
+            <input class="input" type="text" placeholder="Add a mod..." data-slot="${escapeHtml(slot)}" data-tier="${escapeHtml(tier)}">
+            <button type="button" class="btn btn--ghost target-mod-add" data-slot="${escapeHtml(slot)}" data-tier="${escapeHtml(tier)}">Add</button>
+          </div>
+        </div>`;
+    }
+    container.insertAdjacentHTML("beforeend", html);
+  }
+}
+
+el("te-target-slots").addEventListener("click", async (e) => {
+  const remove = e.target.closest(".target-mod-remove");
+  if (remove) {
+    const slot = remove.dataset.slot; const tier = remove.dataset.tier; const key = remove.dataset.key;
+    const mods = (slotTargets(slot)[tier] || []).filter((m) => (m.id || m.text) !== key);
+    slotTargets(slot)[tier] = mods;
+    try { await saveSlot(slot); renderTargetEditor(); } catch (err) { showError(err); }
+    return;
+  }
+  const add = e.target.closest(".target-mod-add");
+  if (add) {
+    const slot = add.dataset.slot; const tier = add.dataset.tier;
+    const input = add.closest(".field").querySelector("input");
+    const text = input.value.trim();
+    if (!text) return;
+    (slotTargets(slot)[tier] = slotTargets(slot)[tier] || []).push({id: "", text});
+    input.value = "";
+    try { await saveSlot(slot); renderTargetEditor(); } catch (err) { showError(err); }
+  }
+});
+
+el("te-show-eligible").addEventListener("click", async () => {
+  const slot = el("te-slot").value;
+  const base = el("te-base").value.trim();
+  const ilvl = parseInt(el("te-ilvl").value) || 82;
+  if (!base) { alert("Enter a base type first."); return; }
+  const list = el("te-eligible-items");
+  list.textContent = "Loading eligible mods from the engine...";
+  el("te-eligible-list").hidden = false;
+  try {
+    const eng = await craftEngine();
+    const bases = await eng.searchBases(base, 5);
+    if (!bases.length) { list.textContent = "No matching base type."; return; }
+    const st = await eng.whiteState(bases[0].id, ilvl);
+    const res = await eng.eligibleMods(st, {});
+    list.innerHTML = res.mods.map((m) => `
+      <div class="eligible-mod">
+        <span class="eligible-mod-text">${escapeHtml(m.text)}</span>
+        <button type="button" class="btn btn--ghost te-add-eligible"
+          data-slot="${escapeHtml(slot)}" data-text="${escapeHtml(m.text)}">Add to Desirable</button>
+      </div>`).join("");
+  } catch (err) {
+    list.textContent = "Engine unavailable: " + err;
+  }
+});
+
+el("te-eligible-items").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".te-add-eligible");
+  if (!btn) return;
+  const slot = btn.dataset.slot; const text = btn.dataset.text;
+  if (!(slotTargets(slot)["Desirable"] = slotTargets(slot)["Desirable"] || []).some((m) => m.text === text)) {
+    slotTargets(slot)["Desirable"].push({id: "", text});
+  }
+  try { await saveSlot(slot); renderTargetEditor(); } catch (err) { showError(err); }
+});
+
+el("te-derive-from-build").addEventListener("click", async () => {
+  try {
+    const resp = await fetch("/api/builds/library");
+    if (!resp.ok) throw new Error("Couldn't load your build library.");
+    const data = await resp.json();
+    const build = (data.builds || [])[0]?.build;
+    if (!build || !build.items) { alert("No imported build with items found."); return; }
+    for (const item of build.items) {
+      if (!item.slot || !item.explicits || !SLOTS.includes(item.slot)) continue;
+      const tier = "Desirable";
+      slotTargets(item.slot)[tier] = slotTargets(item.slot)[tier] || [];
+      for (const text of item.explicits) {
+        if (!slotTargets(item.slot)[tier].some((m) => m.text === text)) {
+          slotTargets(item.slot)[tier].push({id: "", text});
+        }
+      }
+    }
+    for (const slot of SLOTS) await saveSlot(slot);
+    renderTargetEditor();
+  } catch (err) { showError(err); }
+});
+
+// ---- stash recommendations ----
+el("sr-score").addEventListener("click", async () => {
+  const className = el("sr-class").value;
+  const ascendancy = el("sr-ascendancy").value || null;
+  if (!state.recommendations || !state.recommendations.length) {
+    el("sr-hint").hidden = false; return;
+  }
+  const items = state.recommendations.map((r) => r.item);
+  try {
+    const resp = await fetch("/api/stash-recommendations", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({items, class: className, ascendancy}),
+    });
+    const data = await resp.json();
+    renderStashRecommendations(data.recommendations || []);
+  } catch (err) { showError("Couldn't score stash items: " + err); }
+});
+
+function renderStashRecommendations(recs) {
+  const list = el("sr-list");
+  if (!recs.length) {
+    list.innerHTML = '<div class="empty-state"><p class="empty-title">No target matches</p><p>Set targets per slot, then score your scanned items.</p></div>';
+    return;
+  }
+  list.innerHTML = recs.map((r) => {
+    const color = colorForAction(r.verdict && r.verdict.includes("unwanted") ? "REFORGE" : "KEEP");
+    const matched = r.matched.map((m) => `${escapeHtml(m.mod.text)} (${m.tier})`).join(", ");
+    return `
+      <div class="item-row ${color}">
+        <span class="item-main">
+          <span class="item-head">
+            <span class="item-name">${escapeHtml(r.item_name)}</span>
+            <span class="item-base">${escapeHtml(r.base_type)}</span>
+          </span>
+          <span class="tags"><span class="badge" style="background:var(--border);color:var(--text)">score ${r.score}</span>
+          ${r.tier ? `<span class="badge tier-${r.tier.replace(/ /g,'-')}">${escapeHtml(r.tier)}</span>` : ""}</span>
+        </span>
+        <span class="item-price">${escapeHtml(r.verdict)}</span>
+      </div>
+      <div class="targets-reason">${escapeHtml(r.reason)}${matched ? ` <span class="meta">Matched: ${matched}</span>` : ""}</div>`;
+  }).join("");
+}
+
+// ---- craft vs buy ----
+el("cvb-compare").addEventListener("click", async () => {
+  const raw = el("cvb-item").value.trim();
+  const league = el("cvb-league").value;
+  const craftCostRaw = el("cvb-craft-cost").value.trim();
+  const craftCost = craftCostRaw ? parseFloat(craftCostRaw) : null;
+  if (!raw) { alert("Paste an item to compare."); return; }
+  try {
+    const parseResp = await fetch("/api/character/parse-item", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({raw_text: raw}),
+    });
+    const parsed = await parseResp.json();
+    if (!parseResp.ok) { alert(parsed.error || "Couldn't parse that item text."); return; }
+    const item = {
+      id: "compare-1", name: parsed.name, type_line: parsed.type_line || parsed.base_type, base_type: parsed.base_type,
+      rarity: parsed.rarity, identified: true, ilvl: parsed.item_level || 82, corrupted: !!parsed.corrupted,
+      quality: parsed.quality, sockets: 0, stack_size: null,
+      implicit_mods: [], explicit_mods: (parsed.mod_lines || []).map((t) => ({text: t, stat_ids: []})),
+      note: null, icon: null,
+    };
+    // Target mods for the item's guessed slot, if any.
+    const slot = slot_for_item_ui(item);
+    const target_mods = slot ? (slotTargets(slot)["Desirable"] || []).concat(slotTargets(slot)["Mandatory"] || []) : [];
+    const resp = await fetch("/api/craft-vs-buy", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({item, target_mods, craft_cost_chaos: craftCost, league}),
+    });
+    const data = await resp.json();
+    renderCraftVsBuy(data);
+  } catch (err) { showError("Craft vs buy failed: " + err); }
+});
+
+function slot_for_item_ui(item) {
+  const name = (item.base_type || item.type_line || "").toLowerCase();
+  for (const slot of SLOTS) {
+    const key = slot.toLowerCase();
+    if (name.includes(key)) return slot;
+  }
+  if (name.includes("amulet")) return "Amulet";
+  if (name.includes("ring")) return "Ring";
+  if (name.includes("belt")) return "Belt";
+  if (name.includes("boots") || name.includes("greaves")) return "Boots";
+  if (name.includes("gloves") || name.includes("gauntlets")) return "Gloves";
+  if (/helmet|hood|crown|cap|mask|greathelm/.test(name)) return "Helmet";
+  if (/body armour|hauberk|robe|vest|tunic|coat|garb|wrappings/.test(name)) return "Body Armour";
+  if (name.includes("shield")) return "Shield";
+  if (/sword|axe|dagger|bow|staff|wand|sceptre|claw|spear|warstaff/.test(name)) return "Weapon";
+  return null;
+}
+
+function renderCraftVsBuy(d) {
+  const panel = el("cvb-result");
+  const price = d.trade_price_chaos == null ? "not available" : fmtChaos(d.trade_price_chaos);
+  const craft = d.craft_cost_chaos == null ? "not provided" : fmtChaos(d.craft_cost_chaos);
+  let verdictColor = "blue";
+  if (d.recommendation === "buy") verdictColor = "green";
+  if (d.recommendation === "craft") verdictColor = "purple";
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="result-summary">
+      <div class="result-line"><span class="result-label">Item</span><span class="result-value">${escapeHtml(d.item_name)} (${escapeHtml(d.base_type)})</span></div>
+      <div class="result-line"><span class="result-label">Targets met</span><span class="result-value">${d.targets_met} / ${d.targets_total}</span></div>
+      <div class="result-line"><span class="result-label">Engine craft cost</span><span class="result-value">${craft}</span></div>
+      <div class="result-line"><span class="result-label">Best trade price</span><span class="result-value">${price}</span> <span class="meta">(${escapeHtml(d.price_source || "none")}, ${escapeHtml(d.price_confidence || "")} confidence)</span></div>
+      <div class="result-line"><span class="result-label">Recommendation</span><span class="badge" style="border-color:var(--${verdictColor}); color:var(--text);">${d.recommendation}</span></div>
+    </div>
+    <div class="result-reason">${escapeHtml(d.reason)}${d.price_notes ? ` <span class="meta">${escapeHtml(d.price_notes)}</span>` : ""}</div>`;
+}
+
+// Load targets once the page is ready.
+loadTargets();
