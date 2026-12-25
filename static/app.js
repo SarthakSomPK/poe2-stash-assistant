@@ -147,11 +147,13 @@ async function loadLeagues() {
       opt.textContent = l.text || l.id;
       select.appendChild(opt);
     }
+    el("cvb-league").innerHTML = select.innerHTML;
     try {
       const curResp = await fetch("/api/current-league");
       const cur = await curResp.json();
       if (cur.league) {
         select.value = cur.league;
+        el("cvb-league").value = cur.league;
         state.craft.currentLeague = cur.league;
         loadRates(cur.league);
       }
@@ -416,12 +418,13 @@ async function loadClasses() {
     select.dataset.classes = JSON.stringify(classes);
     select.addEventListener("change", () => updateAscendancyOptions(classes));
     updateAscendancyOptions(classes);
+    el("sr-class").addEventListener("change", () => updateAscendancyOptions(classes, "sr-class", "sr-ascendancy"));
   } catch (e) { /* non-fatal */ }
 }
 
-function updateAscendancyOptions(classes) {
-  const className = el("char-class").value;
-  const ascSelect = el("char-ascendancy");
+function updateAscendancyOptions(classes, classId = "char-class", ascId = "char-ascendancy") {
+  const className = el(classId).value;
+  const ascSelect = el(ascId);
   const info = classes[className];
   ascSelect.innerHTML = '<option value="">(none yet)</option>' +
     (info ? info.ascendancies.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("") : "");
@@ -461,9 +464,17 @@ let storeModule = null;
 let storeInstance = null;
 let storeReady = null;
 
+// The panels' pure decisions (static/craft-view.js), loaded the same way as the store.
+let craftView = null;
+let fmtEx, fmtPct, capitalise;
+const craftViewReady = import("/craft-view.js").then((m) => {
+  craftView = m;
+  ({ fmtEx, fmtPct, capitalise } = m);
+});
+
 function craftStore() {
   if (!storeReady) {
-    storeReady = import("/store.js").then((m) => {
+    storeReady = Promise.all([import("/store.js"), craftViewReady]).then(([m]) => {
       storeModule = m;
       storeInstance = m.createStore({ storage: window.localStorage });
       storeInstance.subscribe(onStoreChange);
@@ -490,11 +501,7 @@ async function initCraftStore() {
   } catch (e) { /* the store won't load: panels keep their empty states */ }
 }
 
-const fmtEx = (n) => `${n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)} ex`;
 const costText = (cost) => (cost && cost.priced ? fmtEx(cost.amount) : "price unknown");
-const fmtPct = (p) => (p >= 0.1 ? `${(p * 100).toFixed(1)}%` : p >= 0.001 ? `${(p * 100).toFixed(2)}%` : p > 0 ? "<0.1%" : "0%");
-const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
 let baseTypeSearchTimer = null;
 el("base-type-search").addEventListener("input", () => {
   clearTimeout(baseTypeSearchTimer);
@@ -512,7 +519,7 @@ document.querySelectorAll(".mode-toggle button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".mode-toggle button").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    state.craft.mode = btn.id === "mode-advanced" ? "advanced" : "guided";
+    state.craft.mode = craftView.modeFromButton(btn.id);
     renderTree();
   });
 });
@@ -613,27 +620,6 @@ let renderId = 0; // guards against a stale render overwriting a newer one
 let solveRun = null; // the in-flight markov solve, if any
 const solveCache = new Map(); // JSON item state -> markov result (bounded below)
 let flowResults = new Map(); // action id -> { row, res } from the last render
-const GUIDED_OUTCOMES = 12;
-
-const tierRange = (o) => {
-  if (!o.tiers || !o.tiers.length) return "";
-  const best = o.tiers[0].display;
-  const worst = o.tiers[o.tiers.length - 1].display;
-  return best === worst ? `Tier ${best}` : `Tiers ${best} to ${worst}`;
-};
-
-function outcomeDesc(o, advanced) {
-  if (!o.tiers || !o.tiers.length) return "";
-  if (!advanced) return tierRange(o);
-  return o.tiers.map((t) => `T${t.display} ${t.values}${t.probability != null && o.kind === "exclusive" ? ` ${fmtPct(t.probability)}` : ""}`).join(" · ");
-}
-
-function outcomeClass(o, targeted) {
-  if (targeted) return "outcome-ideal";
-  if (o.remove && !o.add) return "outcome-removed";
-  return "outcome-other";
-}
-
 async function renderTree() {
   const canvas = el("tree-canvas");
   await craftStore();
@@ -724,7 +710,6 @@ async function renderTree() {
     ${view.prefixes.length + view.suffixes.length ? `<ul class="flow-mods">${view.prefixes.map((m) => modLine(m, "prefix")).join("")}${view.suffixes.map((m) => modLine(m, "suffix")).join("")}</ul>` : ""}`;
 
   const available = rows.filter((r) => r.available);
-  const unavailable = rows.filter((r) => !r.available);
 
   const rowHtml = (r) => {
     const { res } = flowResults.get(r.id);
@@ -736,26 +721,24 @@ async function renderTree() {
 
     const oddsHtml = exclusive
       ? `<div class="odds" role="img" aria-label="${escapeHtml(res.outcomes.slice(0, 20).map((o) => `${o.label} ${fmtPct(o.probability)}`).join(", "))}">
-          ${res.outcomes.map((o) => `<span class="odds-seg ${outcomeClass(o, !!target)}" style="flex-grow:${o.probability}" title="${escapeHtml(o.label)}: ${fmtPct(o.probability)}"></span>`).join("")}
+          ${res.outcomes.map((o) => `<span class="odds-seg ${craftView.outcomeClass(o, !!target)}" style="flex-grow:${o.probability}" title="${escapeHtml(o.label)}: ${fmtPct(o.probability)}"></span>`).join("")}
           ${target && res.total < 1 ? `<span class="odds-seg outcome-filler" style="flex-grow:${1 - res.total}" title="Something else: ${fmtPct(1 - res.total)}"></span>` : ""}
         </div>`
       : res.available ? "" : `<div class="odds-missing">${escapeHtml(res.reason)}</div>`;
 
-    const shown = advanced || flowAll.has(r.id) ? res.outcomes : res.outcomes.slice(0, GUIDED_OUTCOMES);
-    const outcomesHtml = shown.map((o, i) => {
-      const clickable = !!(o.add || o.remove);
-      const pct = o.kind === "choice" ? "Your pick" : fmtPct(o.probability);
+    const list = craftView.outcomeList(res, { advanced, showAll: flowAll.has(r.id), targeted: !!target });
+    const outcomesHtml = list.outcomes.map((o, i) => {
       const inner = `
-        <span class="outcome-pct">${pct}</span>
+        <span class="outcome-pct">${o.pct}</span>
         <span class="outcome-label">${escapeHtml(o.label)}</span>
-        <span class="outcome-desc">${escapeHtml(outcomeDesc(o, advanced))}${o.kind === "marginal" ? " (chance it's among the 4)" : ""}</span>
-        ${clickable ? '<span class="outcome-cta">I got this</span>' : ""}`;
-      return clickable
-        ? `<button type="button" class="outcome ${outcomeClass(o, !!target)}" data-outcome-action="${escapeHtml(r.id)}" data-outcome-idx="${i}">${inner}</button>`
-        : `<div class="outcome ${outcomeClass(o, !!target)}">${inner}</div>`;
+        <span class="outcome-desc">${escapeHtml(o.desc)}${o.note}</span>
+        ${o.clickable ? '<span class="outcome-cta">I got this</span>' : ""}`;
+      return o.clickable
+        ? `<button type="button" class="outcome ${o.cls}" data-outcome-action="${escapeHtml(r.id)}" data-outcome-idx="${i}">${inner}</button>`
+        : `<div class="outcome ${o.cls}">${inner}</div>`;
     }).join("");
-    const more = res.available && shown.length < res.outcomes.length
-      ? `<button type="button" class="btn btn--small" data-show-all="${escapeHtml(r.id)}">Show all ${res.outcomes.length} outcomes</button>` : "";
+    const more = list.moreTotal != null
+      ? `<button type="button" class="btn btn--small" data-show-all="${escapeHtml(r.id)}">Show all ${list.moreTotal} outcomes</button>` : "";
 
     const headline = target && res.available && res.kind === "exclusive"
       ? `Chance of ${escapeHtml(target.text)}: <b>${fmtPct(res.total)}</b>.`
@@ -780,27 +763,26 @@ async function renderTree() {
       </section>`;
   };
 
-  const boundLabel = (b) => ({ exact: "exact", upper: "upper bound", lower: "lower bound" }[b] || b);
   const expectedCostLine = (tree) => {
-    if (!tree) return '<span class="meta">unknown</span>';
-    const cost = tree.root_expected_cost;
-    const bound = tree.root_bound ? ` <span class="meta">(${boundLabel(tree.root_bound)})</span>` : "";
-    return cost != null && Number.isFinite(cost) ? `<b>${fmtEx(cost)}</b>${bound}` : `<span class="meta">unknown</span>${bound}`;
+    const c = craftView.expectedCost(tree);
+    const bound = c.bound ? ` <span class="meta">(${c.bound})</span>` : "";
+    return (c.known ? `<b>${c.amount}</b>` : `<span class="meta">${c.amount}</span>`) + bound;
   };
-  const adviceKindClass = (k) => ({ stop: "red", recover: "orange", restart: "gold", continue: "green" }[k] || "blue");
 
-  const adviceHtml = available.length && adviceList.length ? `
+  const cards = craftView.adviceCards(adviceList, available.length);
+  const adviceHtml = cards.length ? `
     <div class="flow-advice" role="region" aria-label="Crafting advice">
-      ${adviceList.map((a) => `<div class="verdict ${adviceKindClass(a.kind)}">
-        <div class="verdict-title">${capitalise(a.kind)}</div>
+      ${cards.map((a) => `<div class="verdict ${a.cls}">
+        <div class="verdict-title">${a.title}</div>
         <div class="what-why">${escapeHtml(a.reason)}</div>
       </div>`).join("")}
     </div>` : "";
 
-  const unavailableHtml = unavailable.length ? `
-    <details class="flow-unavailable"${advanced ? " open" : ""}>
-      <summary>${unavailable.length} ${unavailable.length === 1 ? "action isn't" : "actions aren't"} available on this item</summary>
-      <ul>${unavailable.map((r) => `<li><b>${escapeHtml(r.label)}</b>: ${escapeHtml(r.reason)}</li>`).join("")}</ul>
+  const blocked = craftView.unavailableSummary(rows, advanced);
+  const unavailableHtml = blocked ? `
+    <details class="flow-unavailable"${blocked.open ? " open" : ""}>
+      <summary>${blocked.summary}</summary>
+      <ul>${blocked.items.map((r) => `<li><b>${escapeHtml(r.label)}</b>: ${escapeHtml(r.reason)}</li>`).join("")}</ul>
     </details>` : "";
 
   const doneHtml = available.length ? "" : `
@@ -843,14 +825,12 @@ async function renderModDbResults() {
   if (!q) { out.innerHTML = ""; return; }
   try {
     const res = await (await craftEngine()).eligibleMods(storeInstance.state.simulated, {});
-    const hits = res.mods
-      .filter((m) => !m.blocked && m.text.toLowerCase().includes(q.toLowerCase()))
-      .slice(0, 20);
+    const hits = craftView.searchMods(res.mods, q);
     if (hits.length) {
       out.innerHTML = hits.map((m) => `
         <div class="mod-db-result">
           <span class="mod-db-text">${escapeHtml(m.text)}</span>
-          <span class="mod-db-meta">tier ${m.tier}${m.fractured ? ", fractured" : ""}${m.desecrated ? ", desecrated" : ""}</span>
+          <span class="mod-db-meta">${craftView.modMeta(m)}</span>
         </div>`).join("");
     } else {
       out.innerHTML = `<p class="mod-db-empty">No mods match “${escapeHtml(q)}”.</p>`;
@@ -1136,13 +1116,13 @@ async function loadTargets() {
     const resp = await fetch("/api/targets");
     if (resp.ok) state.targets = await resp.json();
   } catch (e) { /* non-fatal -- target editor starts empty */ }
+  await craftViewReady;
   renderTargetEditor();
 }
 
 // Returns the live tiers object: callers add to it, so an unsaved slot needs a real entry.
 function slotTargets(slot) {
-  const entry = state.targets[slot] || (state.targets[slot] = {});
-  return entry.tiers || (entry.tiers = {});
+  return craftView.slotTiers(state.targets, slot);
 }
 
 function saveSlot(slot) {
@@ -1311,12 +1291,14 @@ el("cvb-compare").addEventListener("click", async () => {
   const craftCost = craftCostRaw ? parseFloat(craftCostRaw) : null;
   if (!raw) { alert("Paste an item to compare."); return; }
   try {
-    const parsed = await (await fetch("/api/character/parse-item", {
+    const parseResp = await fetch("/api/character/parse-item", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({raw_text: raw}),
-    })).json();
+    });
+    const parsed = await parseResp.json();
+    if (!parseResp.ok) { alert(parsed.error || "Couldn't parse that item text."); return; }
     const item = {
-      id: "compare-1", name: parsed.name, type_line: parsed.type_line, base_type: parsed.base_type,
+      id: "compare-1", name: parsed.name, type_line: parsed.type_line || parsed.base_type, base_type: parsed.base_type,
       rarity: parsed.rarity, identified: true, ilvl: parsed.item_level || 82, corrupted: !!parsed.corrupted,
       quality: parsed.quality, sockets: 0, stack_size: null,
       implicit_mods: [], explicit_mods: (parsed.mod_lines || []).map((t) => ({text: t, stat_ids: []})),
