@@ -31,6 +31,7 @@ Local tool: scans public PoE2 stash tabs, prices items, recommends actions, and
 - One crafting engine: POE2_HTC, in the browser. Import upstream only through `engine/upstream.ts`. Every probability comes from its `stepProbability`; a mechanic it can't model is listed as unavailable with a reason, never estimated.
 - Optional features are gated behind a feature flag before any I/O (decode, network, subprocess); the app must work with every gate off.
 - Explanations are templates filled from engine output. No LLM calls.
+- poe.ninja: economy endpoints only. Its builds/profiles API is closed to third parties (ADR 0007); do not call it or get past its bot protection.
 - Tests for logic you add; a failing test first for each bug.
 - Git: one branch per phase (`claude/phase-N-...`), PRs stack on `claude/ui-redesign` until PR #2 merges. Never push to `main`.
 

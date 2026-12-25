@@ -42,6 +42,7 @@
   <nav class="tab-bar" role="tablist" aria-label="Sections">
     <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="stash-tab" data-tab="stash-tab">Stash scan</button>
     <button class="tab-btn" role="tab" aria-selected="false" aria-controls="craft-tab" data-tab="craft-tab">Crafting workstation</button>
+    <button class="tab-btn" role="tab" aria-selected="false" aria-controls="targets-tab" data-tab="targets-tab">Targets</button>
   </nav>
 
   <!-- ===================== STASH SCAN TAB ===================== -->
@@ -100,8 +101,15 @@
       </div>
 
       <div class="pf-panel" id="pf-panel-recommend" hidden>
-        <p class="card-hint">Suggests a build for your class, level and budget.</p>
+        <p class="card-hint">Ranks the builds in your library for your class, ascendancy, level and budget. poe.ninja does not share build popularity with other apps, so the library is made of builds you add.</p>
+        <div class="field">
+          <label for="pf-lib-input">Add a build to your library</label>
+          <textarea class="input" id="pf-lib-input" spellcheck="false" placeholder="Paste a Path of Building code, or a link such as https://pobb.in/..."></textarea>
+        </div>
+        <button type="button" class="btn" id="pf-lib-add">Add to library</button>
+        <ul class="rc-library" id="pf-lib-list" aria-label="Builds in your library"></ul>
         <button type="button" class="btn btn--primary" id="pf-recommend-btn">Recommend a build</button>
+        <div class="rc-results" id="pf-rec-results" aria-live="polite"></div>
       </div>
 
       <div class="pf-panel" id="pf-panel-custom" hidden>
@@ -282,6 +290,90 @@
         <div id="expected-cost" class="expected-cost"></div>
         <h3 class="card-subtitle">Steps taken</h3>
         <div class="history-list" id="history-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TARGETS TAB ===================== -->
+  <section id="targets-tab" class="tab-panel" role="tabpanel">
+    <div class="targets-grid">
+      <!-- Target editor: per-slot tiered mod picker -->
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Target mods per slot</h2>
+          <p class="card-hint">Derived from your imported build and editable per slot. Each mod is tiered
+          Mandatory / High Priority / Desirable / Alternative / Unwanted.</p>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="te-slot">Slot</label>
+            <select class="input" id="te-slot"></select>
+          </div>
+          <div class="field">
+            <label for="te-base">Base type (for eligible-mods picker)</label>
+            <input class="input" id="te-base" placeholder="e.g. Gilded Hauberk" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="te-ilvl">Item level</label>
+            <input class="input num" type="number" id="te-ilvl" min="1" max="100" value="82">
+          </div>
+        </div>
+        <button type="button" class="btn" id="te-show-eligible">Show eligible mods for this slot</button>
+        <button type="button" class="btn btn--ghost" id="te-derive-from-build">Fill from imported build</button>
+        <div id="te-eligible-list" class="mod-picker" hidden>
+          <h3 class="card-subtitle">Eligible mods (from the crafting engine)</h3>
+          <div id="te-eligible-items"></div>
+        </div>
+        <div id="te-target-slots" class="target-slots"></div>
+      </div>
+
+      <!-- Stash recommendations -->
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Stash recommendations</h2>
+          <p class="card-hint">Scanned items scored against your per-slot targets, using your character's
+          class and attribute priority keywords.</p>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="sr-class">Character class</label>
+            <select class="input" id="sr-class"><option value="">(none)</option></select>
+          </div>
+          <div class="field">
+            <label for="sr-ascendancy">Ascendancy</label>
+            <select class="input" id="sr-ascendancy"><option value="">(none yet)</option></select>
+          </div>
+        </div>
+        <button type="button" class="btn" id="sr-score">Score scanned items against targets</button>
+        <p id="sr-hint" class="card-hint" hidden>Scan a stash first, then score the results.</p>
+        <div id="sr-list" class="item-list"></div>
+      </div>
+
+      <!-- Craft vs buy -->
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Craft vs buy</h2>
+          <p class="card-hint">Compare the engine cost to roll the target mods against the best comparable
+          trade price. Unknown or failed prices are stated, never assumed.</p>
+        </div>
+        <div class="field-row">
+          <div class="field field--grow">
+            <label for="cvb-item">Item to compare (paste item text)</label>
+            <textarea class="input" id="cvb-item" rows="3" placeholder="Hover the item in game, press Ctrl+C, paste here"></textarea>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="cvb-craft-cost">Engine craft cost (chaos)</label>
+            <input class="input num" type="number" id="cvb-craft-cost" min="0" step="any" placeholder="from the engine worker">
+          </div>
+          <div class="field">
+            <label for="cvb-league">League</label>
+            <select class="input" id="cvb-league"></select>
+          </div>
+        </div>
+        <button type="button" class="btn btn--primary" id="cvb-compare">Compare craft vs buy</button>
+        <div id="cvb-result" class="result-panel" hidden></div>
       </div>
     </div>
   </section>
