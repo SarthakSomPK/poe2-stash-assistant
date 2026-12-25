@@ -15,7 +15,28 @@ from app.config import CACHE_DB_PATH
 
 
 def _connect() -> sqlite3.Connection:
+    try:
+        return _open()
+    except sqlite3.OperationalError:
+        raise  # locked or unwritable, not corrupt: keep the file
+    except sqlite3.DatabaseError:
+        # Unreadable as a database. Keep the bad file beside the new one rather than delete it.
+        path = Path(CACHE_DB_PATH)
+        path.replace(path.with_name(path.name + ".corrupt"))
+        return _open()
+
+
+def _open() -> sqlite3.Connection:
     conn = sqlite3.connect(CACHE_DB_PATH)
+    try:
+        _create_tables(conn)
+    except sqlite3.Error:
+        conn.close()
+        raise
+    return conn
+
+
+def _create_tables(conn: sqlite3.Connection) -> None:
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS cache (
@@ -38,7 +59,6 @@ def _connect() -> sqlite3.Connection:
         )
         """
     )
-    return conn
 
 
 @contextmanager
@@ -61,7 +81,10 @@ def get(key: str, ttl_seconds: Optional[float] = None) -> Optional[Any]:
     value, stored_at = row
     if ttl_seconds is not None and (time.time() - stored_at) > ttl_seconds:
         return None
-    return json.loads(value)
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return None
 
 
 def put(key: str, value: Any) -> None:

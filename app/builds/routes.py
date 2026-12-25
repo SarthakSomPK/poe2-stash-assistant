@@ -16,6 +16,12 @@ MAX_STASH_NAMES = 5000
 bp = Blueprint("builds", __name__)
 
 
+def _json_object() -> dict:
+    """The request body if it is a JSON object, else an empty one (so it fails validation with a 400)."""
+    payload = request.get_json(force=True, silent=True)
+    return payload if isinstance(payload, dict) else {}
+
+
 @bp.route("/api/profile", methods=["GET"])
 def get_profile():
     return jsonify(profile_store.load_profile())
@@ -32,7 +38,7 @@ def put_profile():
 
 @bp.route("/api/builds/import", methods=["POST"])
 def import_build():
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _json_object()
     text = payload.get("input")
     if not isinstance(text, str):
         return jsonify({"error": "input is required: a Path of Building code or a pobb.in link."}), 400
@@ -53,7 +59,7 @@ def calcs_status():
 
 @bp.route("/api/builds/calcs", methods=["POST"])
 def build_calcs():
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _json_object()
     text = payload.get("input")
     if not isinstance(text, str):
         return jsonify({"error": "input is required: a Path of Building code or a pobb.in link."}), 400
@@ -102,6 +108,22 @@ def _tree_payload(tree) -> dict:
     }
 
 
+def _crafting_error(payload: dict, last_outcome) -> str | None:
+    if not isinstance(payload.get("actions", []), list):
+        return "actions must be a list."
+    if not isinstance(payload.get("outcomes", {}), (dict, list)):
+        return "outcomes must be an object or a list."
+    if not isinstance(payload.get("targets"), (list, type(None))):
+        return "targets must be a list of mod ids."
+    for key in ("base_cost", "item_value"):
+        value = payload.get(key)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            return f"{key} must be a number."
+    if not isinstance(last_outcome, (dict, type(None))):
+        return "last_outcome must be an object."
+    return None
+
+
 def _crafting_tree(payload: dict, last_outcome: dict | None = None):
     """Shared logic for the decision-tree and confirm endpoints.
 
@@ -110,21 +132,27 @@ def _crafting_tree(payload: dict, last_outcome: dict | None = None):
     so the advice rules are implemented in exactly one place.
     """
     state = payload.get("state")
-    if state is None:
+    if not isinstance(state, dict):
         return jsonify({"error": "state is required (the simulated item)."}), 400
-    tree = decision_tree.build_tree(
-        state,
-        payload.get("actions", []),
-        payload.get("outcomes", {}),
-        _markov_of(payload),
-    )
-    adv = advice.advise(
-        tree,
-        last_outcome=last_outcome,
-        targets=payload.get("targets"),
-        base_cost=payload.get("base_cost"),
-        item_value=payload.get("item_value"),
-    )
+    error = _crafting_error(payload, last_outcome)
+    if error:
+        return jsonify({"error": error}), 400
+    try:
+        tree = decision_tree.build_tree(
+            state,
+            payload.get("actions", []),
+            payload.get("outcomes", {}),
+            _markov_of(payload),
+        )
+        adv = advice.advise(
+            tree,
+            last_outcome=last_outcome,
+            targets=payload.get("targets"),
+            base_cost=payload.get("base_cost"),
+            item_value=payload.get("item_value"),
+        )
+    except (TypeError, ValueError, AttributeError, KeyError):
+        return jsonify({"error": "The engine output is malformed."}), 400
     return jsonify(
         {
             "tree": _tree_payload(tree),
@@ -142,7 +170,7 @@ def crafting_decision_tree():
     Returns { tree, advice } -- advice for the current state (no confirmed
     outcome yet, so recover doesn't apply unless a previous confirm set one).
     """
-    return _crafting_tree(request.get_json(force=True, silent=True) or {})
+    return _crafting_tree(_json_object())
 
 
 @bp.route("/api/crafting/confirm", methods=["POST"])
@@ -156,7 +184,7 @@ def crafting_confirm():
     stop/recover/restart advice is recomputed; recover fires when the
     confirmed outcome removed a mod the player is aiming for.
     """
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _json_object()
     return _crafting_tree(payload, payload.get("last_outcome"))
 
 
@@ -164,12 +192,12 @@ def crafting_confirm():
 
 @bp.route("/api/builds/library", methods=["GET"])
 def get_library():
-    return jsonify({"builds": [library.summary(e) for e in library.load_library()]})
+    return jsonify({"builds": [{**library.summary(e), "build": e["build"]} for e in library.load_library()]})
 
 
 @bp.route("/api/builds/library", methods=["POST"])
 def add_to_library():
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _json_object()
     text = payload.get("input")
     if not isinstance(text, str):
         return jsonify({"error": "input is required: a Path of Building code or a pobb.in link."}), 400

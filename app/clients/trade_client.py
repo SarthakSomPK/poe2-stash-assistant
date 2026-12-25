@@ -81,16 +81,28 @@ class TradeClient:
         backoff = 5.0
         for attempt in range(5):
             self._limiter.wait()
-            resp = self.session.request(method, url, timeout=20, **kwargs)
+            try:
+                resp = self.session.request(method, url, timeout=20, **kwargs)
+            except requests.RequestException as exc:
+                raise TradeApiError(0, f"request failed: {exc}") from exc
             if resp.status_code == 429:
-                retry_after = float(resp.headers.get("Retry-After", backoff))
+                try:
+                    retry_after = float(resp.headers.get("Retry-After", backoff))
+                except ValueError:
+                    retry_after = backoff
                 logger.warning("Rate limited by trade API, sleeping %.1fs", retry_after)
                 time.sleep(retry_after)
                 backoff *= 2
                 continue
             if resp.status_code >= 400:
                 raise TradeApiError(resp.status_code, resp.text)
-            return resp.json()
+            try:
+                data = resp.json()
+            except ValueError as exc:
+                raise TradeApiError(resp.status_code, f"not JSON: {resp.text}") from exc
+            if not isinstance(data, dict):
+                raise TradeApiError(resp.status_code, f"unexpected reply: {resp.text}")
+            return data
         raise TradeApiError(429, "Exceeded retry attempts after repeated 429s")
 
     def list_leagues(self) -> list[dict]:
@@ -126,6 +138,8 @@ class TradeClient:
         }
         url = f"{POE_TRADE_BASE}/search/poe2/{requests.utils.quote(league)}"
         data = self._request("POST", url, json=body)
+        if "id" not in data:
+            raise TradeApiError(200, f"search reply has no query id: {data}")
         ids = data.get("result", [])
         total = data.get("total", len(ids))
         if total > TRADE_SEARCH_RESULT_CAP:

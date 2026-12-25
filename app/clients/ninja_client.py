@@ -111,7 +111,7 @@ class NinjaClient:
                     category=item_type,
                 )
 
-        index.chaos_per_primary = chaos_per_primary or 1.0
+        index.chaos_per_primary = chaos_per_primary or None  # None = rate unknown
 
         for item_type in NINJA_ITEM_OVERVIEW_TYPES:
             try:
@@ -124,7 +124,7 @@ class NinjaClient:
                     name=line.get("name", ""),
                     base_type=line.get("baseType", ""),
                     variant=line.get("variant"),
-                    primary_value=line.get("primaryValue", 0),
+                    primary_value=line.get("primaryValue"),
                     listing_count=line.get("listingCount", 0),
                     category=item_type,
                     corrupted=bool(line.get("corrupted", False)),
@@ -142,9 +142,11 @@ class PriceIndex:
         self.currencies: dict[str, dict] = {}
         self.name_to_id: dict[str, str] = {}
         self.items: dict[tuple[str, str], list[dict]] = {}
-        self.chaos_per_primary: float = 1.0
+        self.chaos_per_primary: float | None = None
 
     def add_currency(self, currency_id: str, primary_value: float, primary_currency: str, category: str):
+        if not primary_value:
+            return  # no price is unknown, never 0
         self.currencies[currency_id] = {
             "primary_value": primary_value,
             "primary_currency": primary_currency,
@@ -152,6 +154,8 @@ class PriceIndex:
         }
 
     def add_item(self, name: str, base_type: str, variant, primary_value: float, listing_count: int, category: str, corrupted: bool):
+        if not primary_value:
+            return
         key = (name.strip().lower(), base_type.strip().lower())
         self.items.setdefault(key, []).append(
             {
@@ -164,6 +168,8 @@ class PriceIndex:
         )
 
     def lookup_currency(self, name_or_id: str) -> dict | None:
+        if not self.chaos_per_primary:
+            return None  # nothing converts, so callers never get a None value
         lowered = name_or_id.strip().lower()
         currency_id = self.name_to_id.get(lowered, lowered)
         return self.currencies.get(currency_id)
@@ -177,7 +183,9 @@ class PriceIndex:
         pool = matching_corruption or candidates
         return max(pool, key=lambda c: c["listing_count"])
 
-    def to_chaos(self, primary_value: float) -> float:
+    def to_chaos(self, primary_value: float) -> float | None:
+        if not self.chaos_per_primary:
+            return None
         return round(primary_value * self.chaos_per_primary, 2)
 
     def chaos_per_unit(self, currency_name: str) -> float | None:

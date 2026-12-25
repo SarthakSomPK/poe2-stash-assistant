@@ -3,7 +3,7 @@ import logging
 import mimetypes
 from pathlib import Path
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, make_response, request, send_from_directory
 
 from app.config import RESOURCE_DIR
 
@@ -30,6 +30,22 @@ app.register_blueprint(builds_bp)
 
 # One target store for the whole app, persisted to the cache directory.
 target_store = TargetStore()
+
+
+def _bad_request(message):
+    abort(make_response(jsonify({"error": message}), 400))
+
+
+def _payload() -> dict:
+    """The JSON body as an object; an empty or unreadable body counts as {}."""
+    payload = request.get_json(force=True, silent=True) or {}
+    if not isinstance(payload, dict):
+        _bad_request("request body must be a JSON object")
+    return payload
+
+
+def _is_dict_list(value) -> bool:
+    return isinstance(value, list) and all(isinstance(v, dict) for v in value)
 
 
 def _item_from_dict(d: dict) -> Item:
@@ -75,9 +91,11 @@ def get_slot_targets(slot):
 
 @app.route("/api/targets/<slot>", methods=["POST"])
 def add_slot_target(slot):
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _payload()
     tier_name = payload.get("tier")
     mod = payload.get("mod") or {}
+    if not isinstance(mod, dict):
+        _bad_request("mod must be an object")
     try:
         tier = TargetTier(tier_name)
     except (ValueError, TypeError):
@@ -92,16 +110,18 @@ def add_slot_target(slot):
 @app.route("/api/targets/<slot>", methods=["PUT"])
 def set_slot_targets(slot):
     """Replace every tier for a slot. Body: {"tiers": {tier: [{id, text}]}}."""
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _payload()
     tiers = payload.get("tiers")
     if not isinstance(tiers, dict):
         return jsonify({"error": "tiers object is required"}), 400
+    if not all(tiers.get(t.value) is None or _is_dict_list(tiers[t.value]) for t in TargetTier):
+        _bad_request("each tier must be a list of {id, text} objects")
     slot_targets = target_store.slot(slot)
     for tier_name in [t.value for t in TargetTier]:
         mods_data = tiers.get(tier_name)
         if mods_data is None:
             slot_targets.tiers[TargetTier(tier_name)] = {}
-        elif isinstance(mods_data, list):
+        else:
             target_store.set_targets(slot, TargetTier(tier_name), mods_data)
     target_store.save()
     return jsonify(target_store.slot(slot).to_dict())
@@ -115,7 +135,7 @@ def clear_slot_targets(slot):
 
 @app.route("/api/stash-recommendations", methods=["POST"])
 def stash_recommendations():
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _payload()
     items_raw = payload.get("items")
     if not isinstance(items_raw, list):
         return jsonify({"error": "items must be a list of scanned items"}), 400
@@ -125,9 +145,11 @@ def stash_recommendations():
 
     out = []
     for d in items_raw:
+        if not isinstance(d, dict):
+            continue
         try:
             item = _item_from_dict(d)
-        except (TypeError, ValueError):
+        except (AttributeError, TypeError, ValueError):
             continue
         slot = d.get("slot") or None
         rec = recommend_stash_item(item, slot, target_store, character)
@@ -137,12 +159,17 @@ def stash_recommendations():
 
 @app.route("/api/craft-vs-buy", methods=["POST"])
 def craft_vs_buy():
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _payload()
     item_raw = payload.get("item")
     target_mods_raw = payload.get("target_mods")
     if not isinstance(item_raw, dict) or not isinstance(target_mods_raw, list):
         return jsonify({"error": "item and target_mods (a list) are required"}), 400
-    item = _item_from_dict(item_raw)
+    if not _is_dict_list(target_mods_raw):
+        _bad_request("target_mods must be a list of objects")
+    try:
+        item = _item_from_dict(item_raw)
+    except (AttributeError, TypeError, ValueError):
+        _bad_request("item has a field of the wrong type")
     target_mods = [TargetMod(id=str(m.get("id", "") or ""), text=str(m.get("text", "")))
                    for m in target_mods_raw if str(m.get("text", "")).strip()]
     craft_cost = payload.get("craft_cost_chaos")
@@ -191,9 +218,12 @@ def current_league():
 
 @app.route("/api/scan", methods=["POST"])
 def scan():
-    payload = request.get_json(force=True, silent=True) or {}
-    account_name = (payload.get("account_name") or "").strip()
-    league = (payload.get("league") or "").strip()
+    payload = _payload()
+    account_name = payload.get("account_name") or ""
+    league = payload.get("league") or ""
+    if not isinstance(account_name, str) or not isinstance(league, str):
+        _bad_request("account_name and league must be text")
+    account_name, league = account_name.strip(), league.strip()
     if not account_name:
         return jsonify({"error": "account_name is required (e.g. YourName#1234)"}), 400
     if not league:
@@ -230,15 +260,17 @@ def classes():
 
 @app.route("/api/character/parse-item", methods=["POST"])
 def parse_item():
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _payload()
     raw_text = payload.get("raw_text", "")
+    if not isinstance(raw_text, str):
+        _bad_request("raw_text must be text")
     try:
         parsed = parse_clipboard_item(raw_text)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({
         "item_class": parsed.item_class, "rarity": parsed.rarity, "name": parsed.name,
-        "base_type": parsed.base_type, "quality": parsed.quality, "item_level": parsed.item_level,
+        "base_type": parsed.base_type, "type_line": parsed.base_type, "quality": parsed.quality, "item_level": parsed.item_level,
         "requirements": parsed.requirements, "sockets": parsed.sockets, "mod_lines": parsed.mod_lines,
         "corrupted": parsed.corrupted, "numeric_stats": parsed.numeric_stats(),
     })
@@ -246,12 +278,15 @@ def parse_item():
 
 @app.route("/api/character/compare", methods=["POST"])
 def character_compare():
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = _payload()
+    current_text = payload.get("current_item_text", "")
+    candidate_stats = payload.get("candidate_stats", {})
+    if not isinstance(current_text, str) or not isinstance(candidate_stats, dict):
+        _bad_request("current_item_text must be text and candidate_stats an object")
     try:
-        current = parse_clipboard_item(payload.get("current_item_text", ""))
+        current = parse_clipboard_item(current_text)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    candidate_stats = payload.get("candidate_stats", {})
     return jsonify(compare_items(current, candidate_stats))
 
 
