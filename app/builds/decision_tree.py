@@ -95,6 +95,7 @@ class Tree:
     root_feasible: bool
     root_bound: str | None
     branches: list[TreeBranch] = field(default_factory=list)
+    solve_available: bool = False  # True only when the optimiser sent a result
 
     def to_dict(self) -> dict:
         return {
@@ -102,6 +103,7 @@ class Tree:
             "root_expected_cost": self.root_expected_cost,
             "root_feasible": self.root_feasible,
             "root_bound": self.root_bound,
+            "solve_available": self.solve_available,
             "branches": [b.to_dict() for b in self.branches],
         }
 
@@ -127,7 +129,9 @@ def build_tree(
     `outcomes` is `{actionId: outcomesResult}` or a list of outcomes results.
     `markov` is the `markov` half of an `item` solve result, which carries
     the expected cost, feasibility and bound for finishing from `state`.
+    Without it those are unknown and `solve_available` is False.
     """
+    solve_available = bool(markov)
     markov = markov or {}
     expected_cost = markov.get("expectedCost")
     feasible = bool(markov.get("feasible", False))
@@ -173,6 +177,7 @@ def build_tree(
         root_feasible=feasible,
         root_bound=bound,
         branches=branches,
+        solve_available=solve_available,
     )
 
 

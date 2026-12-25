@@ -1,4 +1,10 @@
 """Missing price data must read as unknown, never as 1.0 or 0."""
+from unittest import mock
+
+import pytest
+import requests
+
+from app.builds import routes
 from app.clients.ninja_client import NinjaClient, PriceIndex
 from app.domain.models import Item
 from app.domain.pricing import price_currency_or_stackable
@@ -31,3 +37,35 @@ def test_unpriced_entries_are_unknown_not_zero(monkeypatch):
     index = _index(monkeypatch, {"chaos": 20}, value=0)
     assert index.lookup_currency("X Orb") is None
     assert index.lookup_unique("U", "B") is None
+
+
+def _lookup(failed=(), load_failed=False, raises=None):
+    index = PriceIndex()
+    index.failed_categories, index.load_failed = list(failed), load_failed
+    ninja = mock.Mock()
+    ninja.build_price_index.return_value = index
+    ninja.build_price_index.side_effect = raises
+    unsupported = []
+    with mock.patch("app.builds.routes.NinjaClient", return_value=ninja):
+        return routes._price_lookup("L", unsupported), unsupported
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"load_failed": True, "failed": ["Currency"]},
+    {"raises": requests.ConnectionError("down")},
+])
+def test_failed_load_says_costs_are_unknown(kwargs):
+    lookup, unsupported = _lookup(**kwargs)
+    assert lookup is None
+    assert unsupported == ["poe.ninja prices could not be loaded, so costs are unknown."]
+
+
+def test_partial_load_names_the_missing_categories():
+    lookup, unsupported = _lookup(failed=["UniqueArmours", "UniqueWeapons"])
+    assert lookup("U", "B") is None
+    assert unsupported == ["poe.ninja prices are missing for: UniqueArmours, UniqueWeapons."]
+
+
+def test_full_load_adds_no_message():
+    lookup, unsupported = _lookup()
+    assert lookup is not None and unsupported == []

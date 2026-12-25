@@ -19,7 +19,7 @@ ACTION_DISPLAY = {
     },
     Action.CRAFT: {
         "label": "Worth crafting further",
-        "what_you_get": "A more valuable finished item, at a real currency cost shown in the crafting plan.",
+        "what_you_get": "A more valuable finished item, for a currency cost. The crafting plan shows it, or says it is unknown.",
         "why": "It has an open modifier slot and existing rolls worth building on -- selling as-is would leave value on the table.",
     },
     Action.DISENCHANT: {

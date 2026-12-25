@@ -1,5 +1,7 @@
 """Tests for stop / recover / restart advice (Phase 5)."""
 
+import pytest
+
 from app.builds.advice import advise
 from app.builds.decision_tree import build_tree
 
@@ -115,3 +117,54 @@ def test_restart_takes_priority_over_continue():
     t = tree(expectedCost=5.0, feasible=True)
     out = advise(t, base_cost=1.0)
     assert out[0].kind == "restart"
+
+
+UNKNOWN_TEXT = "The optimiser returned no result for this item, so the expected cost is unknown."
+REMOVED_TARGET = {"remove": {"modId": "Body_Armours_dex/IncreasedLife", "text": "+(80-89) to maximum Life"}}
+
+
+@pytest.mark.parametrize("markov", [None, {}])
+def test_no_solve_result_is_unknown_not_unbounded(markov):
+    t = build_tree(STATE, ACTIONS, OUTCOMES, markov)
+    out = advise(t, base_cost=1.0, item_value=10.0)
+    assert [(a.kind, a.reason) for a in out] == [("unknown", UNKNOWN_TEXT)]
+
+
+def test_no_solve_result_keeps_recover_advice():
+    t = build_tree(STATE, ACTIONS, OUTCOMES, None)
+    out = advise(t, last_outcome=REMOVED_TARGET, targets=["Body_Armours_dex/IncreasedLife"])
+    assert [a.kind for a in out] == ["recover", "unknown"]
+
+
+def test_no_solve_result_and_no_actions_does_not_claim_the_craft_is_impossible():
+    out = advise(build_tree(STATE, [], {}, None))
+    assert [a.kind for a in out] == ["stop"]
+    assert "no supported currency" in out[0].reason.lower()
+
+
+@pytest.mark.parametrize("markov", [
+    {"expectedCost": float("inf"), "feasible": True},
+    {"expectedCost": float("nan"), "feasible": True},
+    {"expectedCost": None, "feasible": True},
+    {"expectedCost": 1.0, "feasible": False},
+])
+def test_stop_when_the_solve_result_says_unbounded(markov):
+    out = advise(build_tree(STATE, ACTIONS, OUTCOMES, markov))
+    assert [a.kind for a in out] == ["stop"]
+    assert "unbounded" in out[0].reason
+
+
+@pytest.mark.parametrize("markov, actions", [
+    (MARKOV_FEASIBLE, []),
+    (MARKOV_INFEASIBLE, []),
+    (MARKOV_INFEASIBLE, ACTIONS),
+    (MARKOV_FEASIBLE, ACTIONS),
+    (None, ACTIONS),
+])
+def test_reasons_are_plain_sentences(markov, actions):
+    t = build_tree(STATE, actions, OUTCOMES, markov)
+    out = advise(t, last_outcome=REMOVED_TARGET, targets=["Body_Armours_dex/IncreasedLife"],
+                 base_cost=0.01, item_value=0.01)
+    assert out
+    for a in out:
+        assert " -- " not in a.reason and "\u2014" not in a.reason

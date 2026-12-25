@@ -171,3 +171,14 @@ def test_confirm_outcome_rebuilds_from_new_state():
 def test_build_tree_with_outcomes_as_list():
     tree = build_tree(STATE, ACTIONS, list(OUTCOMES.values()), MARKOV)
     assert [b.action_id for b in tree.branches] == ["exalt", "annul", "chaos"]
+
+
+def test_tree_records_whether_a_solve_result_was_supplied():
+    solved = build_tree(STATE, ACTIONS, OUTCOMES, MARKOV)
+    assert solved.solve_available is True
+    assert solved.to_dict()["solve_available"] is True
+    for markov in (None, {}):
+        unsolved = build_tree(STATE, ACTIONS, OUTCOMES, markov)
+        assert unsolved.solve_available is False
+        assert unsolved.to_dict()["solve_available"] is False
+        assert unsolved.root_expected_cost is None

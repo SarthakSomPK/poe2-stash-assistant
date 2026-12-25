@@ -91,6 +91,19 @@ def test_flag_accepts_only_explicit_true_values(monkeypatch, value, expected):
     assert is_enabled() is expected
 
 
+def test_flag_off_probes_nothing(monkeypatch):
+    def probe(*args, **kwargs):
+        pytest.fail("the disk was probed while the feature flag is off")
+
+    for target, name in ((calcs, "find_luajit"), (calcs, "find_pob_dir"), (calcs.shutil, "which")):
+        monkeypatch.setattr(target, name, probe)
+    status = availability()
+    assert status["luajit"] is None and status["pob_dir"] is None
+    assert status["available"] is False and calcs.FLAG_ENV in status["reason"]
+    with pytest.raises(CalcsError, match=calcs.FLAG_ENV):
+        calculate(MINIMAL_XML)
+
+
 # ------------------------------------------------------------ skipping when missing
 
 def test_calculate_skipped_cleanly_without_luajit(monkeypatch, pob_dir, tmp_path):

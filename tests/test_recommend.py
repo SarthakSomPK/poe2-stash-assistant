@@ -81,13 +81,63 @@ def test_cost_is_sum_of_unique_prices_and_marked_estimate(entries):
     assert card["required_uniques"][0]["price_chaos"] == 40.0
 
 
-def test_unpriced_unique_is_listed_not_invented(entries):
-    result = run(entries_=entries, price=lambda n, b: lookup(n, b) if n != "Headhunter" else None)
-    dear = next(c for c in [result["best"], *result["alternatives"].values()] if c and c["id"] == "dear")
-    assert dear["est_cost_chaos"] == 40.0
-    assert dear["est_cost"]["unpriced"] == ["Headhunter"]
-    assert dear["est_cost"]["complete"] is False
-    assert any("no poe.ninja price" in w for w in dear["weaknesses"])
+def no_headhunter(name, base):
+    return None if name == "Headhunter" else lookup(name, base)
+
+
+def cards_of(result):
+    return [c for c in [result["best"], *result["alternatives"].values()] if c]
+
+
+def test_unpriced_unique_makes_the_cost_unknown(entries):
+    card = run(entries_=entries[2:], price=no_headhunter)["best"]
+    assert card["est_cost_chaos"] is None and card["est_cost"]["value_chaos"] is None
+    assert card["est_cost"]["unpriced"] == ["Headhunter"]
+    assert card["est_cost"]["complete"] is False
+    assert any("no poe.ninja price" in w for w in card["weaknesses"])
+    assert "Cost unknown: no poe.ninja price for Headhunter." in card["why_for_you"]
+
+
+def test_unknown_cost_is_never_scored():
+    cost = rec.estimate_cost([{"name": "Headhunter", "price_chaos": None}])
+    for comp in (rec.budget_component({"budget_chaos": 100}, cost), rec.unique_cost_component(cost, 40.0)):
+        assert comp["available"] is False and comp["value"] is None
+        assert "Cost unknown" in comp["reason"] and "Headhunter" in comp["reason"]
+
+
+def test_unique_cost_needs_two_known_costs(entries):
+    result = run(entries_=entries[1:], price=no_headhunter)  # only "mid" has a known cost
+    mid = next(c for c in cards_of(result) if c["id"] == "mid")
+    assert mid["score"]["components"]["unique_cost"]["available"] is False
+
+
+@pytest.mark.parametrize("budget", [0, 100])
+def test_cost_picks_skip_unknown_costs(entries, budget):
+    result = run({"class": "", "ascendancy": "", "budget_chaos": budget}, entries_=entries, price=no_headhunter)
+    alts = result["alternatives"]
+    assert alts["budget"]["id"] == "cheap"
+    assert alts["high_end"]["id"] == "mid"  # "dear" has no known cost
+    assert alts["balanced"] is None
+    assert all("known cost" in alts[t]["rule"] for t in ("budget", "high_end"))
+    assert any("Cost unknown for" in u and "Headhunter" in u and "left out" in u for u in result["unsupported"])
+
+
+def test_no_cost_picks_when_every_cost_is_unknown(entries):
+    result = run(entries_=entries[1:], price=None)
+    assert result["best"]["est_cost_chaos"] is None  # still eligible for best
+    assert all(v is None for v in result["alternatives"].values())
+
+
+def test_unknown_cost_does_not_win_best_on_the_missing_points():
+    over = entry("over", make_xml("Sorceress", "Stormweaver", "Spark", uniques=[("Headhunter", "Heavy Belt")]))
+    unknown = entry("a-unknown", make_xml("Sorceress", "Stormweaver", "Arc", uniques=[("Mystery", "Belt")]))
+    result = run(entries_=[unknown, over])  # "over" is 300 chaos against a budget of 100
+    assert result["best"]["id"] == "over"
+
+
+def test_unknown_cost_can_win_best_on_other_points(entries):
+    result = run(entries_=entries[:2], price=None, owned=["atziri's disfavour"])
+    assert result["best"]["id"] == "mid"  # ascendancy match and owned item, not cost
 
 
 # ------------------------------------------------------------------ scoring
@@ -202,6 +252,7 @@ def test_roadmap_stages_for_unique_and_rare(entries):
     assert [stages[s]["mods_required"] for s in rec.STAGES] == [2, 4, 5, 5]
     assert stages["starter"]["cost_chaos"] is None and "No price source" in stages["starter"]["cost_note"]
     assert roadmap["stage_totals"]["endgame"] == {"priced_chaos": 40.0, "priced_items": 1, "unpriced_items": 1}
+    assert roadmap["stage_totals"]["starter"]["priced_chaos"] is None  # nothing priced is not 0 chaos
 
 
 def test_roadmap_marks_missing_mods():
@@ -221,7 +272,7 @@ def test_empty_library_returns_no_build_and_says_why():
 def test_no_price_source_leaves_uniques_unpriced(entries):
     result = run(entries_=entries, price=None)
     mid = next(c for c in [result["best"], *result["alternatives"].values()] if c["id"] == "mid")
-    assert mid["est_cost_chaos"] == 0 and mid["est_cost"]["unpriced"] == ["Atziri's Disfavour"]
+    assert mid["est_cost_chaos"] is None and mid["est_cost"]["unpriced"] == ["Atziri's Disfavour"]
 
 
 # ------------------------------------------------------------------ library
@@ -307,6 +358,7 @@ def test_route_network_failure_degrades_with_message(client, lib):
     data = resp.get_json()
     assert resp.status_code == 200
     assert data["best"]["est_cost"]["unpriced"] == ["Atziri's Disfavour"]
+    assert data["best"]["est_cost_chaos"] is None
     assert any("prices could not be loaded" in u for u in data["unsupported"])
 
 

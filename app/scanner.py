@@ -61,7 +61,9 @@ def run_scan(account_name: str, league: str) -> dict:
         account_name, league, [{"id": i.id, "note": i.note, "price": i.listed_price_amount} for i in items]
     )
 
-    total_chaos = sum(r.price.chaos_value or 0 for r in recommendations)
+    priced = [r.price.chaos_value for r in recommendations if r.price.chaos_value is not None]
+    total_chaos = sum(priced) if priced else None  # None = nothing has a price
+    rate = price_index.chaos_per_primary
     by_action: dict[str, int] = {}
     for r in recommendations:
         by_action[r.primary_action.value] = by_action.get(r.primary_action.value, 0) + 1
@@ -71,8 +73,10 @@ def run_scan(account_name: str, league: str) -> dict:
         "league": league,
         "item_count": len(items),
         "trade_search_total": len(ids),
-        "total_estimated_chaos_value": round(total_chaos, 2),
-        "total_estimated_divine_value": round(total_chaos / price_index.chaos_per_primary, 2) if price_index.chaos_per_primary else None,
+        "priced_item_count": len(priced),
+        "unpriced_item_count": len(recommendations) - len(priced),
+        "total_estimated_chaos_value": round(total_chaos, 2) if priced else None,
+        "total_estimated_divine_value": round(total_chaos / rate, 2) if priced and rate else None,
         "rates": {
             "chaos_per_divine": price_index.chaos_per_primary,
             "chaos_per_exalted": price_index.chaos_per_unit("Exalted Orb"),

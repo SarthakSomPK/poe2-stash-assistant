@@ -1,10 +1,12 @@
 """Blueprint route paths not covered elsewhere."""
+import json
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
 
 from app import profile as profile_store
-from app.builds import calcs, library
+from app.builds import advice, calcs, library, routes
 from tests.test_recommend import encode_code, make_xml
 
 
@@ -60,3 +62,51 @@ def test_calcs_gate_precedes_decode(client):
         assert client.post("/api/builds/calcs", json={"input": "garbage!!"}).status_code == 501
     decode.assert_not_called()
     run.assert_not_called()
+
+
+def test_incomplete_library_entries_are_skipped_and_kept(client):
+    good = client.post("/api/builds/library", json={"input": encode_code(make_xml("Warrior", "Titan", "Boneshatter"))})
+    assert good.status_code == 200
+    bad = [{"id": "nobuild", "added_at": 1}, {"id": "notime", "build": {}},
+           {"id": "badbuild", "added_at": 1, "build": "x"}, {"id": "badtime", "added_at": "x", "build": {}}, "junk"]
+    path = library.library_path()
+    path.write_text(json.dumps(bad + json.loads(path.read_text(encoding="utf-8"))), encoding="utf-8")
+
+    resp = client.get("/api/builds/library")
+    assert resp.status_code == 200
+    assert [b["id"] for b in resp.get_json()["builds"]] == [good.get_json()["id"]]
+
+    # Saving for another reason must not drop them from the file.
+    second = client.post("/api/builds/library", json={"input": encode_code(make_xml("Witch", "Infernalist", "Spark"))})
+    assert client.delete(f"/api/builds/library/{good.get_json()['id']}").status_code == 200
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    assert stored[:len(bad)] == bad
+    assert [b["id"] for b in stored[len(bad):]] == [second.get_json()["id"]]
+
+
+def test_tree_payload_carries_solve_available():
+    tree = SimpleNamespace(root_state={}, root_expected_cost=None, root_feasible=False,
+                           root_bound=None, solve_available=True, branches=[])
+    assert routes._tree_payload(tree)["solve_available"] is True
+
+
+@pytest.mark.parametrize("extra,expected", [
+    ({}, False),
+    ({"solveResult": {"markov": {"expectedCost": 1, "feasible": True}}}, True),
+])
+def test_decision_tree_reports_solve_available(client, extra, expected):
+    body = client.post("/api/crafting/decision-tree", json={"state": {}, **extra}).get_json()
+    assert body["tree"]["solve_available"] is expected
+
+
+def test_unknown_advice_passes_through(client):
+    text = "The optimiser returned no result for this item, so the expected cost is unknown."
+    with mock.patch.object(advice, "advise", return_value=[advice.Advice("unknown", text)]):
+        body = client.post("/api/crafting/decision-tree", json={"state": {}}).get_json()
+    assert body["advice"] == [{"kind": "unknown", "reason": text}]
+
+
+def test_unknown_cost_reaches_json_as_null(client):
+    with mock.patch("app.builds.routes.recommender.recommend", return_value={"est_cost_chaos": None}):
+        resp = client.post("/api/builds/recommend", json={"league": "L", "level": 1})
+    assert resp.get_json() == {"est_cost_chaos": None}

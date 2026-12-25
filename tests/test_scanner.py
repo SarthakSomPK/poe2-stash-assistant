@@ -6,6 +6,7 @@ import pytest
 import app.scanner as scanner
 from app.clients.ninja_client import PriceIndex
 from app.clients.trade_client import TradeApiError
+from app.domain.models import PriceEstimate
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sample_fetch_raw.json"
 RAW = json.loads(FIXTURE.read_text(encoding="utf-8-sig"))["result"]
@@ -41,7 +42,9 @@ def test_empty_stash(monkeypatch):
     stash(monkeypatch)
     out = scanner.run_scan("me", "L")
     assert out["item_count"] == 0 and out["recommendations"] == []
-    assert out["total_estimated_chaos_value"] == 0
+    assert out["total_estimated_chaos_value"] is None
+    assert out["total_estimated_divine_value"] is None
+    assert out["priced_item_count"] == out["unpriced_item_count"] == 0
 
 
 @pytest.mark.parametrize("error", [TradeApiError(429, "limited"), TradeApiError(502, "bad reply")])
@@ -53,3 +56,42 @@ def test_failure_keeps_last_snapshot(monkeypatch, error):
         scanner.run_scan("me", "L")
     stash(monkeypatch, RAW)
     assert scanner.run_scan("me", "L")["sync"]["new_ids"] == []
+
+
+def prices(monkeypatch, values, rate):
+    def build(self, league):
+        index = PriceIndex()
+        index.chaos_per_primary = rate
+        return index
+
+    given = iter(values)
+    monkeypatch.setattr(scanner.NinjaClient, "build_price_index", build)
+    monkeypatch.setattr(scanner, "estimate_price", lambda *a, **k: PriceEstimate(chaos_value=next(given)))
+
+
+def scan_with(monkeypatch, values, rate=20.0):
+    stash(monkeypatch, RAW)
+    prices(monkeypatch, values, rate)
+    return scanner.run_scan("me", "L")
+
+
+def test_total_covers_priced_items_and_counts_the_unpriced(monkeypatch):
+    values = [10.0, 30.0] + [None] * (len(RAW) - 2)
+    out = scan_with(monkeypatch, values)
+    assert out["priced_item_count"] == 2
+    assert out["unpriced_item_count"] == len(RAW) - 2 > 0
+    assert out["total_estimated_chaos_value"] == 40.0
+    assert out["total_estimated_divine_value"] == 2.0
+
+
+def test_total_is_null_when_no_item_has_a_price(monkeypatch):
+    out = scan_with(monkeypatch, [None] * len(RAW))
+    assert out["total_estimated_chaos_value"] is None
+    assert out["total_estimated_divine_value"] is None
+    assert out["priced_item_count"] == 0 and out["unpriced_item_count"] == len(RAW)
+
+
+def test_divine_total_is_null_without_a_rate(monkeypatch):
+    out = scan_with(monkeypatch, [10.0] * len(RAW), rate=None)
+    assert out["total_estimated_chaos_value"] == 10.0 * len(RAW)
+    assert out["total_estimated_divine_value"] is None

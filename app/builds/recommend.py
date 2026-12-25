@@ -20,6 +20,7 @@ WEIGHTS = {
     "unique_cost": 10,
     "popularity": 10,
 }
+COST_COMPONENTS = ("budget_fit", "unique_cost")  # unavailable when the build's cost is unknown
 
 POPULARITY_UNSUPPORTED = (
     "poe.ninja's builds API is closed to third parties, so ladder share and sample size are not available."
@@ -57,15 +58,21 @@ def price_uniques(build: dict, price_lookup: Callable[[str, str], float | None] 
 
 
 def estimate_cost(uniques: list[dict]) -> dict:
+    """value_chaos is None (unknown) when any required unique has no price."""
     priced = [u for u in uniques if u["price_chaos"] is not None]
+    complete = len(priced) == len(uniques)
     return {
-        "value_chaos": round(sum(u["price_chaos"] for u in priced), 2),
+        "value_chaos": round(sum(u["price_chaos"] for u in priced), 2) if complete else None,
         "is_estimate": True,
         "method": COST_METHOD,
         "priced": len(priced),
         "unpriced": [u["name"] for u in uniques if u["price_chaos"] is None],
-        "complete": len(priced) == len(uniques),
+        "complete": complete,
     }
+
+
+def _unknown_cost(cost: dict) -> str:
+    return f"Cost unknown: no poe.ninja price for {', '.join(cost['unpriced'])}."
 
 
 # ------------------------------------------------------------------ scoring
@@ -91,11 +98,12 @@ def budget_component(req: dict, cost: dict) -> dict:
     if budget <= 0:
         return _component("budget_fit", None, "No budget set.")
     value = cost["value_chaos"]
-    suffix = "" if cost["complete"] else " (lower bound: some uniques have no price)"
+    if value is None:
+        return _component("budget_fit", None, _unknown_cost(cost))
     if value <= budget:
-        return _component("budget_fit", 1.0, f"Estimated cost {_fmt(value)} chaos is within your {_fmt(budget)} chaos budget{suffix}.")
+        return _component("budget_fit", 1.0, f"Estimated cost {_fmt(value)} chaos is within your {_fmt(budget)} chaos budget.")
     fit = max(0.0, 1 - (value - budget) / budget)
-    return _component("budget_fit", fit, f"Estimated cost {_fmt(value)} chaos is over your {_fmt(budget)} chaos budget{suffix}.")
+    return _component("budget_fit", fit, f"Estimated cost {_fmt(value)} chaos is over your {_fmt(budget)} chaos budget.")
 
 
 def owned_component(uniques: list[dict], owned: set[str] | None) -> dict:
@@ -108,10 +116,12 @@ def owned_component(uniques: list[dict], owned: set[str] | None) -> dict:
 
 
 def unique_cost_component(cost: dict, max_cost: float | None) -> dict:
+    if cost["value_chaos"] is None:
+        return _component("unique_cost", None, _unknown_cost(cost))
     if max_cost is None:
-        return _component("unique_cost", None, "Needs at least two candidate builds to compare.")
+        return _component("unique_cost", None, "Needs at least two candidate builds with a known cost to compare.")
     value = 1.0 if max_cost == 0 else 1 - cost["value_chaos"] / max_cost
-    return _component("unique_cost", value, f"{_fmt(cost['value_chaos'])} chaos against the dearest candidate at {_fmt(max_cost)} chaos.")
+    return _component("unique_cost", value, f"{_fmt(cost['value_chaos'])} chaos against the dearest candidate with a known cost at {_fmt(max_cost)} chaos.")
 
 
 def score(components: dict) -> float | None:
@@ -160,7 +170,8 @@ def strengths_weaknesses(build: dict, uniques: list[dict], cost: dict, ascendanc
 
 
 def why_for_you(req: dict, build: dict, uniques: list[dict], components: dict, owned: set[str] | None) -> list[str]:
-    lines = []
+    cost = estimate_cost(uniques)
+    lines = [] if cost["complete"] else [_unknown_cost(cost)]
     for key in ("budget_fit", "ascendancy_match"):
         if components[key]["available"]:
             lines.append(components[key]["reason"])
@@ -222,7 +233,7 @@ def build_roadmap(build: dict, uniques: list[dict]) -> dict:
     for s in STAGES:
         entries = [sl["stages"][s] for sl in slots if sl["stages"][s].get("available")]
         priced = [e["cost_chaos"] for e in entries if e.get("cost_chaos") is not None]
-        totals[s] = {"priced_chaos": round(sum(priced), 2), "priced_items": len(priced), "unpriced_items": len(entries) - len(priced)}
+        totals[s] = {"priced_chaos": round(sum(priced), 2) if priced else None, "priced_items": len(priced), "unpriced_items": len(entries) - len(priced)}
     notes = ["Stages for rare items follow a fixed rule: any 2 listed mods, any 4, then all of them, then all at top tier."]
     if not slots:
         notes.append("The export lists no items, so there is no gear roadmap.")
@@ -236,11 +247,27 @@ def _rank_key(c: dict):
     return (0 if s is not None else 1, -(s or 0), c["name"], c["id"])
 
 
+def select_best(cards: list[dict]) -> dict:
+    """Highest total score. An unscored cost must not be an advantage, so a
+    build with unknown cost has to beat every known-cost build without it."""
+    def without_cost(c):
+        s = score({k: v for k, v in c["score"]["components"].items() if k not in COST_COMPONENTS})
+        return -1 if s is None else s
+
+    known = [c for c in cards if c["est_cost_chaos"] is not None]
+    rule = "The highest total score."
+    if len(known) < len(cards):
+        rule += " A build with unknown cost is picked only if it also beats every build with a known cost on the parts that do not depend on cost."
+    bar = max((without_cost(c) for c in known), default=None)
+    pool = known + [c for c in cards if c["est_cost_chaos"] is None and (bar is None or without_cost(c) > bar)]
+    return dict(min(pool, key=_rank_key), tier="best", rule=rule)
+
+
 def select_tiers(cards: list[dict], budget: float) -> dict:
-    """budget: cheapest estimated cost. high_end: dearest of the rest.
-    balanced: best score of the rest, within budget when one is set."""
+    """Only builds with a known cost. budget: cheapest. high_end: dearest of the
+    rest. balanced: best score of the rest, within budget when one is set."""
     picks: dict = {t: None for t in TIERS}
-    pool = list(cards)
+    pool = [c for c in cards if c["est_cost_chaos"] is not None]
 
     def take(tier, rule, ordered):
         if ordered:
@@ -248,13 +275,13 @@ def select_tiers(cards: list[dict], budget: float) -> dict:
             pool.remove(chosen)
             picks[tier] = dict(chosen, tier=tier, rule=rule)
 
-    take("budget", "The lowest estimated cost among the candidates.",
-         sorted(pool, key=lambda c: (c["est_cost_chaos"], not c["est_cost"]["complete"], _rank_key(c))))
-    take("high_end", "The highest estimated cost among the remaining candidates.",
+    take("budget", "The lowest estimated cost among the candidates with a known cost.",
+         sorted(pool, key=lambda c: (c["est_cost_chaos"], _rank_key(c))))
+    take("high_end", "The highest estimated cost among the remaining candidates with a known cost.",
          sorted(pool, key=lambda c: (-c["est_cost_chaos"], _rank_key(c))))
     in_budget = [c for c in pool if budget > 0 and c["est_cost_chaos"] <= budget]
     balanced_pool = sorted(in_budget or pool, key=_rank_key)
-    rule = "The best score among the remaining candidates" + (", within your budget when one fits." if budget > 0 else ".")
+    rule = "The best score among the remaining candidates with a known cost" + (", within your budget when one fits." if budget > 0 else ".")
     take("balanced", rule, balanced_pool)
     return picks
 
@@ -279,7 +306,8 @@ def recommend(req: dict, entries: list[dict], price_lookup, owned_names, data_so
         if candidates and req.get("class"):
             unsupported.append(f"No build in your library is a {req['class']} build, so all library builds were scored.")
 
-    max_cost = max((c["cost"]["value_chaos"] for c in eligible), default=None) if len(eligible) >= 2 else None
+    known_costs = [c["cost"]["value_chaos"] for c in eligible if c["cost"]["value_chaos"] is not None]
+    max_cost = max(known_costs) if len(known_costs) >= 2 else None
 
     cards = []
     for c in eligible:
@@ -317,8 +345,12 @@ def recommend(req: dict, entries: list[dict], price_lookup, owned_names, data_so
         unsupported.append("Your build library is empty. Add Path of Building codes or pobb.in links to get recommendations.")
         return {"best": None, "alternatives": {t: None for t in TIERS}, "data_source": data_source, "unsupported": unsupported}
 
+    for card in cards:  # a build that wins no pick would otherwise disappear silently
+        if card["est_cost_chaos"] is None:
+            unsupported.append(f"{_unknown_cost(card['est_cost'])[:-1]} ({card['name']}). It is left out of the budget, balanced and high-end picks.")
+
     return {
-        "best": dict(cards[0], tier="best", rule="The highest total score."),
+        "best": select_best(cards),
         "alternatives": select_tiers(cards, req.get("budget_chaos") or 0),
         "data_source": data_source,
         "unsupported": unsupported,

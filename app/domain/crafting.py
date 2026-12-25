@@ -6,8 +6,8 @@ numeric success percentage for "will I hit the mod I want" -- that would be
 fabricated precision. Instead it gives a qualitative risk bucket (Low /
 Medium / High) based on how constrained the craft is (how many open slots,
 whether an Essence can guarantee the key mod, whether Annulment/Chaos-orb
-randomness is involved), and a currency-cost estimate that *is* a real
-number, from poe.ninja.
+randomness is involved), and a currency-cost estimate from poe.ninja prices.
+The cost is None when any currency it needs has no price there.
 
 success_probability is deliberately a short qualitative string, not a
 fake-precise float.
@@ -51,11 +51,25 @@ def is_craftable_candidate(item: Item, current_chaos_value: float | None) -> boo
     return True
 
 
-def _currency_chaos_cost(name: str, price_index: PriceIndex, fallback: float) -> float:
-    info = price_index.lookup_currency(name)
-    if info is None:
-        return fallback
-    return price_index.to_chaos(info["primary_value"])
+def _currency_cost(uses: dict[str, int], price_index: PriceIndex) -> tuple[float | None, list[str]]:
+    """Chaos cost of using each currency the given number of times. If any of
+    them has no poe.ninja price the whole cost is unknown, with a note saying
+    which: a partial sum would understate it.
+    """
+    total = 0.0
+    missing = []
+    for name, count in uses.items():
+        if not count:
+            continue
+        chaos_each = price_index.chaos_per_unit(name)
+        if chaos_each is None:
+            missing.append(name)
+        else:
+            total += chaos_each * count
+    if not missing:
+        return round(total, 2), []
+    names = " and ".join(filter(None, [", ".join(missing[:-1]), missing[-1]]))
+    return None, [f"No poe.ninja price for {names}, so the cost is unknown."]
 
 
 def build_crafting_plan(item: Item, current_chaos_value: float | None, price_index: PriceIndex) -> CraftingPlan:
@@ -74,15 +88,10 @@ def build_crafting_plan(item: Item, current_chaos_value: float | None, price_ind
     existing_mods = [m.text for m in item.explicit_mods]
     reasoning.append(f"{slots} open affix slot(s) out of {MAX_TOTAL_EXPLICIT}; current mods are worth preserving (don't Annul/Chaos-reroll blindly).")
 
-    exalted_cost = _currency_chaos_cost("Exalted Orb", price_index, fallback=1.0)
-    essence_cost = _currency_chaos_cost("Essence", price_index, fallback=5.0)
-    chaos_cost = _currency_chaos_cost("Chaos Orb", price_index, fallback=1.0)
-    divine_cost = _currency_chaos_cost("Divine Orb", price_index, fallback=20.0)
-
     strategies = []
 
     # Budget: just fill open slots with Exalted Orbs (or Regal if coming from Magic).
-    budget_cost = exalted_cost * slots
+    budget_cost, budget_notes = _currency_cost({"Exalted Orb": slots}, price_index)
     strategies.append(
         CraftingStrategy(
             name="Budget",
@@ -90,19 +99,19 @@ def build_crafting_plan(item: Item, current_chaos_value: float | None, price_ind
                 f"Use {slots}x Exalted Orb to fill the remaining open affix slot(s). No mod targeting -- whatever rolls, rolls.",
                 "Sell as-is once slots are full; don't gamble further currency on a budget item.",
             ],
-            currency_cost_chaos=round(budget_cost, 2),
+            currency_cost_chaos=budget_cost,
             success_probability="Guaranteed to add a mod per use (that part is deterministic); whether it's a *good* mod is unweighted luck -- no numeric odds published by GGG.",
             expected_sell_price_chaos=None,
             expected_profit_chaos=None,
             risk_level="Low",
-            notes=["Cheapest path; treat the outcome as a bonus on top of the item's current value, not a guaranteed upgrade."],
+            notes=["Cheapest path; treat the outcome as a bonus on top of the item's current value, not a guaranteed upgrade.", *budget_notes],
         )
     )
 
     # Balanced: an Essence to guarantee one build-relevant mod, Exalted for the rest.
     essence_slots = min(1, slots)
     remaining_slots = slots - essence_slots
-    balanced_cost = essence_cost * essence_slots + exalted_cost * remaining_slots
+    balanced_cost, balanced_notes = _currency_cost({"Essence": essence_slots, "Exalted Orb": remaining_slots}, price_index)
     balanced_steps = []
     if essence_slots:
         balanced_steps.append("Use a (chosen-type) Essence on this item to guarantee one specific, build-relevant modifier in an open slot.")
@@ -113,17 +122,17 @@ def build_crafting_plan(item: Item, current_chaos_value: float | None, price_ind
         CraftingStrategy(
             name="Balanced",
             steps=balanced_steps,
-            currency_cost_chaos=round(balanced_cost, 2),
+            currency_cost_chaos=balanced_cost,
             success_probability="The Essence mod is guaranteed by its own mechanic; the rest is unweighted luck, same caveat as Budget.",
             expected_sell_price_chaos=None,
             expected_profit_chaos=None,
             risk_level="Medium",
-            notes=["Best risk-adjusted option for most sellable rares: one guaranteed good mod, modest extra cost."],
+            notes=["Best risk-adjusted option for most sellable rares: one guaranteed good mod, modest extra cost.", *balanced_notes],
         )
     )
 
     # High-end: Essence + Omen targeting, Chaos-orb rerolls on a miss, Divine to finish.
-    high_end_cost = essence_cost * 2 + chaos_cost * 2 + divine_cost
+    high_end_cost, high_end_notes = _currency_cost({"Essence": 2, "Chaos Orb": 2, "Divine Orb": 1}, price_index)
     strategies.append(
         CraftingStrategy(
             name="High-End",
@@ -133,12 +142,12 @@ def build_crafting_plan(item: Item, current_chaos_value: float | None, price_ind
                 "Once the combination is right, use a Divine Orb to maximise the numeric rolls.",
                 "Stop and sell as soon as you hit a combination that's already sellable at your target price -- don't chase a theoretical perfect roll past the point of diminishing returns.",
             ],
-            currency_cost_chaos=round(high_end_cost, 2),
+            currency_cost_chaos=high_end_cost,
             success_probability="Highest variance: the targeted mod(s) beyond the Essence guarantee are still unweighted luck, and Chaos Orb rerolls can also remove a mod you wanted to keep. Budget for multiple attempts.",
             expected_sell_price_chaos=None,
             expected_profit_chaos=None,
             risk_level="High",
-            notes=["Only worth it on bases with strong floor value (good base type, high ilvl, sockets), since a bad reroll run can still cost more than the item was worth."],
+            notes=["Only worth it on bases with strong floor value (good base type, high ilvl, sockets), since a bad reroll run can still cost more than the item was worth.", *high_end_notes],
         )
     )
 
