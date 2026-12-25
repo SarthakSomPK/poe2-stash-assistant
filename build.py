@@ -1,6 +1,6 @@
 """Build a standalone executable for the current OS with PyInstaller.
 
-    pip install -r requirements.txt pyinstaller
+    pip install -r requirements.txt pyinstaller==6.22.3
     python build.py
 
 Output: dist/poe2-stash-assistant (.exe on Windows). PyInstaller can't

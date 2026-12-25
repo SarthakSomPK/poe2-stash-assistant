@@ -20,6 +20,17 @@ jobs:
       - name: Committed engine bundle is up to date
         run: git diff --exit-code -- static/engine
 
+  # Python tests on every pull request. The build job below only runs on tags and manual runs,
+  # so without this job a pull request would merge with pytest never having run.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
   build:
     if: github.event_name != 'pull_request'
     needs: engine
@@ -31,9 +42,32 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -r requirements.txt pyinstaller
+      - run: pip install -r requirements.txt pyinstaller==6.22.3
       - run: python -m pytest -q
       - run: python build.py
+      # The onefile exe must start and serve the bundled UI and engine with no source tree around it.
+      - name: Smoke-run the built executable
+        shell: bash
+        run: |
+          exe=dist/poe2-stash-assistant
+          if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+          "$exe" --no-browser --port 5199 &
+          pid=$!
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:5199/ \
+              && curl -fsS -o /dev/null http://127.0.0.1:5199/app.js \
+              && curl -fsS -o /dev/null http://127.0.0.1:5199/engine/worker.js; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          kill "$pid" 2>/dev/null || true
+          if [ "$ok" != 1 ]; then
+            echo "The built executable did not serve the app within 60 seconds"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: poe2-stash-assistant-${{ matrix.os }}
